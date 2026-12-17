@@ -4,10 +4,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { deleteCoin, listAllCoins, setCoinPublished } from '@/lib/admin';
-import { formatDate, originLabel } from '@/lib/format';
+import { formatDate, ngcLookupUrl, originLabel } from '@/lib/format';
 import type { Coin } from '@/lib/types';
 
-type Filter = 'all' | 'pub' | 'priv';
+type Filter = 'all' | 'pub' | 'priv' | 'noimage';
 
 export default function AdminCoinsPage() {
   const [coins, setCoins] = useState<Coin[] | null>(null);
@@ -16,6 +16,9 @@ export default function AdminCoinsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    // 一括エントリー後のリンク（?filter=noimage）に対応
+    const f = new URLSearchParams(window.location.search).get('filter');
+    if (f === 'noimage' || f === 'pub' || f === 'priv') setFilter(f);
     listAllCoins()
       .then(setCoins)
       .catch(() => setError('コインを読み込めませんでした。'));
@@ -24,7 +27,7 @@ export default function AdminCoinsPage() {
   const counts = useMemo(() => {
     const list = coins ?? [];
     const pub = list.filter((c) => c.published).length;
-    return { all: list.length, pub, priv: list.length - pub };
+    return { all: list.length, pub, priv: list.length - pub, noimage: list.filter((c) => c.images.length === 0).length };
   }, [coins]);
 
   const rows = useMemo(() => {
@@ -32,13 +35,18 @@ export default function AdminCoinsPage() {
     return (coins ?? []).filter((c) => {
       if (filter === 'pub' && !c.published) return false;
       if (filter === 'priv' && c.published) return false;
+      if (filter === 'noimage' && c.images.length > 0) return false;
       if (!kw) return true;
-      return [c.name, c.country, c.year].some((v) => v.toLowerCase().includes(kw));
+      return [c.name, c.country, c.year, c.managementNo, c.ngcCert].some((v) => v.toLowerCase().includes(kw));
     });
   }, [coins, filter, q]);
 
   async function toggle(c: Coin) {
     const next = !c.published;
+    if (next && c.images.length === 0) {
+      setError(`「${c.name}」は画像がないため公開できません。編集画面で画像を追加してください。`);
+      return;
+    }
     setCoins((list) => list?.map((x) => (x.id === c.id ? { ...x, published: next } : x)) ?? null);
     try {
       await setCoinPublished(c.id, next);
@@ -62,18 +70,24 @@ export default function AdminCoinsPage() {
     ['all', 'すべて'],
     ['pub', '公開中'],
     ['priv', '非公開'],
+    ['noimage', '画像なし'],
   ];
 
   return (
     <>
       <div className="admin-head">
         <h1 className="mincho">商品管理</h1>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <Link href="/admin/coins/bulk" className="btn">
+          一括エントリー
+        </Link>
         <Link href="/admin/coins/new" className="btn btn-primary">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />
           </svg>
           コインを新規登録
         </Link>
+        </div>
       </div>
 
       <div className="admin-tools">
@@ -90,7 +104,7 @@ export default function AdminCoinsPage() {
             <path d="M21 21l-4.5-4.5" />
           </svg>
           <span className="sr-only">検索</span>
-          <input type="search" placeholder="名称・国・年代で検索" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" placeholder="名称・管理番号・鑑定番号で検索" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
       </div>
 
@@ -111,6 +125,7 @@ export default function AdminCoinsPage() {
               <tr>
                 <th>画像</th>
                 <th>コイン名</th>
+                <th>管理番号 / NGC</th>
                 <th>カテゴリ</th>
                 <th>掲載</th>
                 <th>更新日</th>
@@ -123,7 +138,7 @@ export default function AdminCoinsPage() {
                   <td>
                     <span className="mini-coins">
                       <span className="mini-coin">{c.images[0] && <img src={c.images[0].url} alt="" />}</span>
-                      <span className="cell-sub" style={{ alignSelf: 'center' }}>{c.images.length}枚</span>
+                      <span className="cell-sub" style={{ alignSelf: 'center' }}>{c.images.length ? `${c.images.length}枚` : '画像なし'}</span>
                     </span>
                   </td>
                   <td>
@@ -132,6 +147,14 @@ export default function AdminCoinsPage() {
                       {c.name}
                     </div>
                     <div className="cell-sub">{originLabel(c.country, c.year)}</div>
+                  </td>
+                  <td className="cell-sub">
+                    <div>{c.managementNo || '—'}</div>
+                    {c.ngcCert && (
+                      <a href={ngcLookupUrl(c.ngcCert, c.ngcLookup)} target="_blank" rel="noreferrer">
+                        {c.ngcCert}
+                      </a>
+                    )}
                   </td>
                   <td className="cell-sub">{c.category || '—'}</td>
                   <td>

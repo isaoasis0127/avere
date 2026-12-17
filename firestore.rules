@@ -16,7 +16,9 @@ service cloud.firestore {
     function validCoin(d) {
       return str(d.name, 1, 200)
         && d.price is number && d.price >= 0
-        && d.images is list && d.images.size() >= 1 && d.images.size() <= 4
+        && d.images is list && d.images.size() <= 4
+        // 公開するには画像が1枚以上必要（非公開の下書きは画像なしで保存できる）
+        && (d.published == false || d.images.size() >= 1)
         && d.intro is map
         && d.published is bool
         && d.isSample is bool;

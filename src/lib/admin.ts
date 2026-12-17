@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { toCoin } from './coins';
-import type { AiDraft, Coin, CoinFields, CoinImage, CoinIntro, Inquiry, InquiryStatus } from './types';
+import type { AiDraft, Coin, CoinFields, CoinImage, CoinIntro, Inquiry, InquiryStatus, LabelRead } from './types';
 
 // ---------- 権限 ----------
 
@@ -164,18 +164,17 @@ export type AiInput = {
   imagePaths: string[];
 };
 
-/** サーバー側の /api/ai/describe を呼ぶ（ログイン中の管理者の ID トークンで認証） */
-export async function generateIntro(input: AiInput): Promise<AiDraft> {
+/** ストリーミング（NDJSON）で結果を返す AI API を呼び、最終行の結果を取り出す */
+async function callAiStream<T>(url: string, payload: unknown, label: string): Promise<T> {
   const token = await idToken();
-  const res = await fetch('/api/ai/describe', {
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify(input),
+    body: JSON.stringify(payload),
   });
   const text = await res.text();
-  // 長時間の処理に備えてストリーミングで返す（NDJSON の最終行が結果）
   const lines = text.split('\n').filter((l) => l.trim());
-  let last: { type?: string; data?: AiDraft; message?: string } = {};
+  let last: { type?: string; data?: T; message?: string } = {};
   try {
     last = JSON.parse(lines[lines.length - 1] ?? '{}');
   } catch {
@@ -184,7 +183,51 @@ export async function generateIntro(input: AiInput): Promise<AiDraft> {
   if (last.type === 'result' && last.data) return last.data;
   if (last.type === 'progress')
     throw new Error('AI の応答が途中で途切れました（処理時間の上限）。もう一度お試しください。');
-  throw new Error(last.message || `AI 生成に失敗しました（${res.status}）。`);
+  throw new Error(last.message || `${label}に失敗しました（${res.status}）。`);
+}
+
+/** サーバー側の /api/ai/describe を呼ぶ（ログイン中の管理者の ID トークンで認証） */
+export async function generateIntro(input: AiInput): Promise<AiDraft> {
+  return callAiStream<AiDraft>('/api/ai/describe', input, 'AI 生成');
+}
+
+/** 登録済みの画像から鑑定ケースのラベルを読み取る */
+export async function readLabel(imagePaths: string[]): Promise<LabelRead> {
+  return callAiStream<LabelRead>('/api/ai/label', { imagePaths }, 'ラベルの読み取り');
+}
+
+// ---------- 一括エントリー ----------
+
+export type BulkRow = {
+  managementNo: string;
+  ngcCert: string;
+  name: string;
+  category: string;
+  ngcLookup: string;
+};
+
+/** 管理番号と NGC 番号から、画像なし・非公開の下書きを作る */
+export async function createDraftFromRow(row: BulkRow): Promise<string> {
+  const id = newCoinId();
+  await createCoin(id, {
+    name: row.name || `【未入力】${row.managementNo || row.ngcCert}`,
+    price: 0,
+    category: row.category,
+    managementNo: row.managementNo,
+    ngcCert: row.ngcCert,
+    ngcLookup: row.ngcLookup || 'NGCAncients',
+    country: '',
+    year: '',
+    denomination: '',
+    material: '',
+    gradingCompany: row.ngcCert ? 'NGC' : '',
+    grade: '',
+    images: [],
+    intro: { overview: '', history: '', design: '', appeal: '' },
+    isSample: false,
+    published: false,
+  });
+  return id;
 }
 
 export function introIsEmpty(i: CoinIntro): boolean {

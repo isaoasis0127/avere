@@ -7,7 +7,7 @@ import CoinGallery from '@/components/CoinGallery';
 import CoinCard from '@/components/CoinCard';
 import { cachedPublishedCoin, cachedPublishedCoins } from '@/lib/cached';
 import { coverImage } from '@/lib/coins';
-import { gradeLabel, originLabel } from '@/lib/format';
+import { gradeLabel, ngcLookupUrl, originLabel } from '@/lib/format';
 import { INTRO_SECTIONS } from '@/lib/types';
 
 type Params = { params: { id: string } };
@@ -37,6 +37,7 @@ export default async function CoinDetailPage({ params }: Params) {
       ['額面', coin.denomination],
       ['素材', coin.material],
       ['鑑定', grade],
+      ['NGC 鑑定番号', coin.ngcCert],
     ] as [string, string][]
   ).filter(([, v]) => v);
   const tags = [grade, coin.material, coin.category].filter(Boolean);
@@ -83,6 +84,13 @@ export default async function CoinDetailPage({ params }: Params) {
               </ul>
             )}
             {coin.intro.overview && <p className="cat-lead">{coin.intro.overview}</p>}
+
+            {ngcLookupUrl(coin.ngcCert, coin.ngcLookup) && (
+              <a className="cat-ngc" href={ngcLookupUrl(coin.ngcCert, coin.ngcLookup)} target="_blank" rel="noopener noreferrer">
+                NGC 鑑定情報を見る（鑑定番号 {coin.ngcCert}）
+                <span aria-hidden="true"> ↗</span>
+              </a>
+            )}
 
             {specs.length > 0 && (
               <details className="cat-acc" open>

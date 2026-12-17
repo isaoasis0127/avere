@@ -37,6 +37,12 @@ export type Coin = {
   price: number;
   /** カテゴリ（未選択は空文字） */
   category: string;
+  /** 社内の管理番号（公開ページには表示しない） */
+  managementNo: string;
+  /** NGC 鑑定番号（例: 4629243-125） */
+  ngcCert: string;
+  /** NGC 照会 URL のグレード部分（古代コインは NGCAncients、近代は 63 など） */
+  ngcLookup: string;
   /** 補足情報（任意） */
   country: string;
   year: string;
@@ -75,6 +81,21 @@ export type Inquiry = {
   message: string;
   status: InquiryStatus;
   createdAt: number;
+};
+
+/** 画像のラベル読み取り（AI）の返り値 */
+export type LabelRead = {
+  name: string;
+  country: string;
+  year: string;
+  denomination: string;
+  material: string;
+  gradingCompany: string;
+  grade: string;
+  category: string;
+  ngcCert: string;
+  labelText: string;
+  needsReview: string[];
 };
 
 /** AI 生成 API の返り値 */

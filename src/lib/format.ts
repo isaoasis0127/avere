@@ -22,3 +22,20 @@ export function originLabel(country: string, year: string): string {
 export function gradeLabel(company: string, grade: string): string {
   return [company, grade].filter(Boolean).join(' ');
 }
+
+/** NGC 鑑定番号を「1234567-123」の形にそろえる。形式が違えば空文字 */
+export function normalizeNgcCert(raw: string): string {
+  const s = (raw || '').replace(/[\s　]/g, '').replace(/[‐－―ー−]/g, '-');
+  let m = s.match(/^(\d{6,8})-(\d{3})$/);
+  if (m) return `${m[1]}-${m[2]}`;
+  m = s.match(/^(\d{6,8})(\d{3})$/);
+  return m ? `${m[1]}-${m[2]}` : '';
+}
+
+/** NGC の鑑定番号照会ページの URL */
+export function ngcLookupUrl(cert: string, lookup = 'NGCAncients'): string {
+  const c = normalizeNgcCert(cert);
+  if (!c) return '';
+  const g = encodeURIComponent((lookup || 'NGCAncients').trim());
+  return `https://www.ngccoin.com/certlookup/${c}/${g}/`;
+}

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { ngcLookupUrl, normalizeNgcCert } from '@/lib/format';
 import {
   ACCEPTED_TYPES,
   MAX_SOURCE_BYTES,
@@ -11,6 +12,7 @@ import {
   deleteCoin,
   generateIntro,
   introIsEmpty,
+  readLabel,
   newCoinId,
   removeImage,
   saveReviewNotes,
@@ -41,6 +43,9 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
     name: coin?.name ?? '',
     price: coin && coin.price > 0 ? String(coin.price) : '',
     category: coin?.category ?? '',
+    managementNo: coin?.managementNo ?? '',
+    ngcCert: coin?.ngcCert ?? '',
+    ngcLookup: coin?.ngcLookup ?? 'NGCAncients',
     country: coin?.country ?? '',
     year: coin?.year ?? '',
     denomination: coin?.denomination ?? '',
@@ -67,6 +72,8 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [aiError, setAiError] = useState('');
+  const [labelBusy, setLabelBusy] = useState(false);
+  const [labelMsg, setLabelMsg] = useState('');
   const [aiDone, setAiDone] = useState(false);
 
   const getId = () => {
@@ -173,6 +180,56 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
     touch();
   }
 
+  // ---------- ラベル読み取り ----------
+
+  async function runLabel() {
+    setLabelMsg('');
+    setLabelBusy(true);
+    try {
+      const r = await readLabel(images.map((i) => i.path));
+      const isBlank = (v: string) => !v.trim() || v.startsWith('【未入力】');
+      let filled = 0;
+      const next = { ...f };
+      const put = (k: 'name' | 'country' | 'year' | 'denomination' | 'material' | 'gradingCompany' | 'grade' | 'category', v: string) => {
+        if (v && isBlank(next[k])) {
+          next[k] = v;
+          filled++;
+        }
+      };
+      put('name', r.name);
+      put('country', r.country);
+      put('year', r.year);
+      put('denomination', r.denomination);
+      put('material', r.material);
+      put('gradingCompany', r.gradingCompany);
+      put('grade', r.grade);
+      put('category', r.category);
+      const labelCert = normalizeNgcCert(r.ngcCert);
+      if (labelCert && !next.ngcCert.trim()) {
+        next.ngcCert = labelCert;
+        filled++;
+      }
+      setF(next);
+      const cert = normalizeNgcCert(r.ngcCert);
+      const notes: string[] = [];
+      if (cert && f.ngcCert.trim() && normalizeNgcCert(f.ngcCert) !== cert)
+        notes.push(`・ラベルの鑑定番号（${cert}）が入力済みの番号（${f.ngcCert}）と一致しません。`);
+      notes.push(...r.needsReview.map((x) => `・${x}`));
+      if (r.labelText) notes.push(`・ラベルの読み取り結果: ${r.labelText}`);
+      if (notes.length) setReviewNotes((s) => [s.trim(), ...notes].filter(Boolean).join('\n'));
+      setLabelMsg(
+        filled > 0
+          ? '空欄の項目をラベルの内容で埋めました。入力済みの項目は変更していません。内容を確認してください。'
+          : '読み取りましたが、新しく埋められる空欄はありませんでした（結果は「要確認」欄に記録しました）。',
+      );
+      touch();
+    } catch (e) {
+      setLabelMsg(e instanceof Error ? e.message : 'ラベルを読み取れませんでした。');
+    } finally {
+      setLabelBusy(false);
+    }
+  }
+
   // ---------- AI ----------
 
   async function runAi() {
@@ -221,7 +278,9 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
     const price = Number(f.price.replace(/[^\d]/g, ''));
     if (!f.name.trim()) return setError('名称を入力してください。');
     if (f.price.trim() && (!Number.isFinite(price) || price <= 0)) return setError('参考価格は数字で入力してください（空欄でもかまいません）。');
-    if (images.length === 0) return setError('画像を1枚以上登録してください。');
+    if (f.published && images.length === 0) return setError('公開するには画像を1枚以上登録してください（非公開なら画像なしで保存できます）。');
+    const cert = f.ngcCert.trim() ? normalizeNgcCert(f.ngcCert) : '';
+    if (f.ngcCert.trim() && !cert) return setError('NGC 鑑定番号は「1234567-123」の形で入力してください。');
     if (uploading > 0) return setError('画像のアップロードが終わるまでお待ちください。');
 
     setSaving(true);
@@ -231,6 +290,9 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
         name: f.name.trim(),
         price: f.price.trim() ? price : 0,
         category: f.category,
+        managementNo: f.managementNo.trim(),
+        ngcCert: cert,
+        ngcLookup: f.ngcLookup.trim() || 'NGCAncients',
         country: f.country.trim(),
         year: f.year.trim(),
         denomination: f.denomination.trim(),
@@ -367,6 +429,20 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
             <p className="hint" style={{ margin: 0 }}>
               JPG・PNG・WebP（15MB まで）。表面・裏面・その他の順がおすすめです。先頭の画像が一覧の代表画像になります。
             </p>
+            <div className="ai-bar">
+              <div>
+                <div style={{ fontWeight: 500 }}>画像からラベルを読み取る</div>
+                <div className="cell-sub">鑑定ケースのラベルを AI が読み取り、名称・年代・グレードなどの空欄を埋めます。</div>
+              </div>
+              <button type="button" className="btn" onClick={runLabel} disabled={labelBusy || uploading > 0 || images.length === 0}>
+                {labelBusy ? '読み取り中…' : 'ラベルを読み取る'}
+              </button>
+            </div>
+            {labelMsg && (
+              <p className="hint" role="status" style={{ margin: 0 }}>
+                {labelMsg}
+              </p>
+            )}
           </fieldset>
 
           {/* ---- 基本情報 ---- */}
@@ -377,6 +453,28 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
                 名称<span className="req">必須</span>
               </label>
               <input id="c-name" className="input" value={f.name} onChange={set('name')} maxLength={200} />
+            </div>
+            <div className="two-col">
+              <div className="field">
+                <label htmlFor="c-mgmt">管理番号（社内用・非公開）</label>
+                <input id="c-mgmt" className="input" value={f.managementNo} onChange={set('managementNo')} maxLength={50} />
+              </div>
+              <div className="field">
+                <label htmlFor="c-ngc">NGC 鑑定番号</label>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input id="c-ngc" className="input" value={f.ngcCert} onChange={set('ngcCert')} placeholder="4629243-125" maxLength={20} />
+                  {ngcLookupUrl(f.ngcCert, f.ngcLookup) && (
+                    <a className="btn" href={ngcLookupUrl(f.ngcCert, f.ngcLookup)} target="_blank" rel="noreferrer" style={{ whiteSpace: 'nowrap' }}>
+                      NGC で開く
+                    </a>
+                  )}
+                </div>
+              </div>
+              <div className="field">
+                <label htmlFor="c-ngc-lookup">NGC 照会のグレード指定</label>
+                <input id="c-ngc-lookup" className="input" value={f.ngcLookup} onChange={set('ngcLookup')} placeholder="NGCAncients" maxLength={30} />
+                <span className="cell-sub">古代コインは NGCAncients のまま。近代コインはグレードの数字（例：63）。</span>
+              </div>
             </div>
             <div className="field" style={{ maxWidth: 320 }}>
               <label htmlFor="c-category">カテゴリ（公開一覧の絞り込みに使用）</label>
