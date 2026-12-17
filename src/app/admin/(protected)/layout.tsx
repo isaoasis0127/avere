@@ -58,9 +58,8 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
     );
   }
 
-  const nav = [
+  const nav: { href: string; label: string; icon: JSX.Element; badge?: number }[] = [
     { href: '/admin/coins', label: '商品管理', icon: <CoinIcon /> },
-    { href: '/admin/inquiries', label: '問い合わせ管理', icon: <MailIcon />, badge: openCount },
   ];
 
   return (
@@ -69,7 +68,7 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
         <aside className="admin-side">
           <div className="admin-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="Avere Numismatics" className="logo-img logo-img-admin" width={774} height={120} />
+            <img src="/logo.png" alt="PAC Premier Antique Coin Collection" className="logo-img logo-img-admin" width={432} height={240} />
             <small>管理画面</small>
           </div>
           <nav className="admin-nav" aria-label="管理メニュー">

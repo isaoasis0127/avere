@@ -18,6 +18,7 @@ import {
   uploadCoinImage,
 } from '@/lib/admin';
 import {
+  CATEGORIES,
   EMPTY_INTRO,
   INTRO_SECTIONS,
   MAX_IMAGES,
@@ -38,7 +39,8 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
 
   const [f, setF] = useState({
     name: coin?.name ?? '',
-    price: coin ? String(coin.price) : '',
+    price: coin && coin.price > 0 ? String(coin.price) : '',
+    category: coin?.category ?? '',
     country: coin?.country ?? '',
     year: coin?.year ?? '',
     denomination: coin?.denomination ?? '',
@@ -218,7 +220,7 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
     setError('');
     const price = Number(f.price.replace(/[^\d]/g, ''));
     if (!f.name.trim()) return setError('名称を入力してください。');
-    if (!f.price.trim() || !Number.isFinite(price) || price <= 0) return setError('価格を正しく入力してください。');
+    if (f.price.trim() && (!Number.isFinite(price) || price <= 0)) return setError('参考価格は数字で入力してください（空欄でもかまいません）。');
     if (images.length === 0) return setError('画像を1枚以上登録してください。');
     if (uploading > 0) return setError('画像のアップロードが終わるまでお待ちください。');
 
@@ -227,7 +229,8 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
       const id = getId();
       const fields: CoinFields = {
         name: f.name.trim(),
-        price,
+        price: f.price.trim() ? price : 0,
+        category: f.category,
         country: f.country.trim(),
         year: f.year.trim(),
         denomination: f.denomination.trim(),
@@ -376,9 +379,18 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
               <input id="c-name" className="input" value={f.name} onChange={set('name')} maxLength={200} />
             </div>
             <div className="field" style={{ maxWidth: 320 }}>
-              <label htmlFor="c-price">
-                価格（円・税込）<span className="req">必須</span>
-              </label>
+              <label htmlFor="c-category">カテゴリ（公開一覧の絞り込みに使用）</label>
+              <select id="c-category" className="input" value={f.category} onChange={set('category')}>
+                <option value="">未選択</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field" style={{ maxWidth: 320 }}>
+              <label htmlFor="c-price">参考価格（円・任意／公開ページには表示されません）</label>
               <input id="c-price" className="input" inputMode="numeric" style={{ textAlign: 'right' }} value={f.price} onChange={set('price')} placeholder="1000000" />
             </div>
           </fieldset>

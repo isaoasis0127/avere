@@ -42,8 +42,8 @@ export default function InquiriesPage() {
   }
 
   function mailto(i: Inquiry) {
-    const subject = `【Avere】${i.coinName}についてのお問い合わせ`;
-    const body = `${i.name} 様\n\nこの度は Avere にお問い合わせいただき、ありがとうございます。\n\n\n----- お問い合わせ内容 -----\n${i.message}`;
+    const subject = `【PAC】${i.coinName}についてのお問い合わせ`;
+    const body = `${i.name} 様\n\nこの度は PAC Premier Antique Coin Collection にお問い合わせいただき、ありがとうございます。\n\n\n----- お問い合わせ内容 -----\n${i.message}`;
     return `mailto:${i.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }
 

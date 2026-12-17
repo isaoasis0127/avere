@@ -28,6 +28,7 @@ export function toCoin(id: string, x: DocumentData): Coin {
     id,
     name: x.name ?? '',
     price: Number(x.price ?? 0),
+    category: typeof x.category === 'string' ? x.category : '',
     country: x.country ?? '',
     year: x.year ?? '',
     denomination: x.denomination ?? '',
@@ -48,14 +49,20 @@ export function coverImage(c: Coin): string {
   return c.images[0]?.url ?? '';
 }
 
-export type SortKey = 'new' | 'price_desc' | 'price_asc';
+export type SortKey = 'new' | 'old' | 'name';
 
 export function sortCoins(coins: Coin[], sort: SortKey): Coin[] {
   const list = [...coins];
-  if (sort === 'price_desc') list.sort((a, b) => b.price - a.price);
-  else if (sort === 'price_asc') list.sort((a, b) => a.price - b.price);
+  if (sort === 'name') list.sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+  else if (sort === 'old') list.sort((a, b) => a.createdAt - b.createdAt);
   else list.sort((a, b) => b.createdAt - a.createdAt);
   return list;
+}
+
+/** 登録から30日以内を「新着」とする */
+export const NEW_DAYS = 30;
+export function isNewCoin(c: Coin, now = Date.now()): boolean {
+  return c.createdAt > 0 && now - c.createdAt < NEW_DAYS * 24 * 60 * 60 * 1000;
 }
 
 /** 公開中のコイン（公開サイト用・未ログインで読める範囲のみ） */

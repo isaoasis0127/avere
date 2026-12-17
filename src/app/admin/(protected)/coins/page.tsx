@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { deleteCoin, listAllCoins, setCoinPublished } from '@/lib/admin';
-import { formatDate, formatYen, originLabel } from '@/lib/format';
+import { formatDate, originLabel } from '@/lib/format';
 import type { Coin } from '@/lib/types';
 
 type Filter = 'all' | 'pub' | 'priv';
@@ -111,7 +111,7 @@ export default function AdminCoinsPage() {
               <tr>
                 <th>画像</th>
                 <th>コイン名</th>
-                <th className="num">価格（税込）</th>
+                <th>カテゴリ</th>
                 <th>掲載</th>
                 <th>更新日</th>
                 <th>操作</th>
@@ -133,9 +133,7 @@ export default function AdminCoinsPage() {
                     </div>
                     <div className="cell-sub">{originLabel(c.country, c.year)}</div>
                   </td>
-                  <td className="num price" style={{ fontSize: 19 }}>
-                    {formatYen(c.price)}
-                  </td>
+                  <td className="cell-sub">{c.category || '—'}</td>
                   <td>
                     <button type="button" className="toggle" aria-pressed={c.published} aria-label={`${c.name}の掲載を切り替え`} onClick={() => toggle(c)}>
                       <span className="toggle-track">

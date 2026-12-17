@@ -13,7 +13,7 @@ const EFFORT = (process.env.ANTHROPIC_EFFORT || 'medium') as 'low' | 'medium' | 
 /** Netlify のストリーミング応答の上限 60 秒より少し短く */
 const TIME_LIMIT_MS = 54_000;
 
-const SYSTEM = `あなたはアンティークコイン販売店「Avere」の商品紹介文を書く、歴史に詳しいライターです。
+const SYSTEM = `あなたはアンティークコインのオンラインカタログ「PAC Premier Antique Coin Collection」の掲載紹介文を書く、歴史に詳しいライターです。
 管理者が入力した補足情報と商品画像をもとに、公開ページに載せる紹介文の「下書き」を日本語で作成します。下書きは管理者が確認・編集してから公開されます。
 
 # いちばん大切な方針

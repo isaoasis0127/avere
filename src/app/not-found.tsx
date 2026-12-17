@@ -4,19 +4,16 @@ import SiteFooter from '@/components/SiteFooter';
 
 export default function NotFound() {
   return (
-    <>
+    <div className="cat">
       <SiteHeader />
-      <main className="container page" style={{ textAlign: 'center' }}>
-        <div className="eyebrow">NOT FOUND</div>
-        <h1 className="mincho" style={{ marginTop: 12 }}>
-          ページが見つかりません
-        </h1>
-        <p style={{ color: 'var(--brown)' }}>お探しのコインは販売を終了したか、掲載を停止している可能性があります。</p>
-        <Link href="/" className="btn btn-primary" style={{ marginTop: 16 }}>
-          コイン一覧へ
+      <main className="cat-wrap cat-page" style={{ textAlign: 'center' }}>
+        <h1 className="cat-title">ページが見つかりません</h1>
+        <p>お探しのコインは、掲載を終了した可能性があります。</p>
+        <Link href="/" className="cat-btn">
+          カタログへ戻る
         </Link>
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }

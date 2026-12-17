@@ -27,10 +27,16 @@ export const INTRO_SECTIONS: { key: keyof CoinIntro; title: string }[] = [
 
 export const EMPTY_INTRO: CoinIntro = { overview: '', history: '', design: '', appeal: '' };
 
+/** カタログのカテゴリ（管理画面で選択。公開一覧の絞り込みに使う） */
+export const CATEGORIES = ['古代ギリシャ', '古代ローマ', 'ビザンツ・中世', '近代ヨーロッパ', 'アジア・その他'] as const;
+
 export type Coin = {
   id: string;
   name: string;
+  /** 社内管理用（公開ページには表示しない）。未入力は 0 */
   price: number;
+  /** カテゴリ（未選択は空文字） */
+  category: string;
   /** 補足情報（任意） */
   country: string;
   year: string;

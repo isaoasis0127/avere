@@ -15,7 +15,7 @@ service cloud.firestore {
 
     function validCoin(d) {
       return str(d.name, 1, 200)
-        && d.price is number && d.price > 0
+        && d.price is number && d.price >= 0
         && d.images is list && d.images.size() >= 1 && d.images.size() <= 4
         && d.intro is map
         && d.published is bool

@@ -49,7 +49,7 @@ export default function AdminLoginPage() {
       <div className="login-card">
         <div style={{ textAlign: 'center', lineHeight: 1 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-mark.png" alt="Avere Numismatics" width={96} height={96} style={{ margin: '0 auto' }} />
+          <img src="/logo.png" alt="PAC Premier Antique Coin Collection" width={216} height={120} style={{ margin: '0 auto', height: 120, width: 'auto' }} />
           <div style={{ marginTop: 10, fontSize: 13, letterSpacing: '0.2em', color: 'var(--gold-text)' }}>管理画面</div>
         </div>
         <form onSubmit={onSubmit} style={{ marginTop: 36, display: 'flex', flexDirection: 'column', gap: 20 }}>

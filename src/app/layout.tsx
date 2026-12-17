@@ -6,20 +6,20 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Avere Numismatics｜アンティークコイン',
-    template: '%s｜Avere',
+    default: 'PAC Premier Antique Coin Collection｜オンラインカタログ',
+    template: '%s｜PAC',
   },
   description:
-    'Avere は、来歴と状態を確かめた販売可能なアンティークコインをご紹介しています。ご購入はお問い合わせのうえ、個別にご案内いたします。',
+    'PAC Premier Antique Coin Collection が取り扱うアンティークコインのオンラインカタログです。',
   openGraph: {
-    siteName: 'Avere',
+    siteName: 'PAC Premier Antique Coin Collection',
     type: 'website',
     locale: 'ja_JP',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#f8f3e8',
+  themeColor: '#ffffff',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
