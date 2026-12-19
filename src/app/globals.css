@@ -602,3 +602,9 @@ textarea.input { resize: vertical; min-height: 140px; }
 
 .cat-ngc { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 22px; border: 1px solid var(--c-ink); text-decoration: none; font-size: 14px; }
 .cat-ngc:hover { background: var(--c-ink); color: #fff !important; }
+
+/* ---- 価格表示版（/price） ---- */
+.cat-card-price { margin-top: 6px; font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+.cat-price { margin: 18px 0 4px; font-size: 26px; font-weight: 600; letter-spacing: .02em; }
+.cat-price-none { font-size: 13px; font-weight: 400; color: #8a8378; }
+.cat-nav-badge { align-self: center; padding: 3px 10px; border: 1px solid currentColor; font-size: 11px; letter-spacing: .12em; }

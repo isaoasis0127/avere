@@ -9,6 +9,12 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+    // priceViewers/{uid} が存在するユーザー（価格表示版のサーバーが使う閲覧専用アカウント）
+    function isPriceViewer() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/priceViewers/$(request.auth.uid));
+    }
+
     function str(v, min, max) {
       return v is string && v.size() >= min && v.size() <= max;
     }
@@ -40,6 +46,21 @@ service cloud.firestore {
     // 管理者専用メモ（AI の「要確認」など）
     match /coinPrivate/{coinId} {
       allow read, write: if isAdmin();
+    }
+
+    // 価格：管理者と価格閲覧用アカウントだけが読める（公開ページからは読めない）
+    match /coinPrices/{coinId} {
+      allow read: if isAdmin() || isPriceViewer();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['price', 'updatedAt'])
+        && request.resource.data.price is number
+        && request.resource.data.price > 0;
+      allow delete: if isAdmin();
+    }
+
+    // 価格閲覧用アカウントの登録先。追加は Firebase コンソールから
+    match /priceViewers/{uid} {
+      allow read, write: if false;
     }
 
     // 問い合わせ：誰でも送信（作成）のみ可能。閲覧・更新は管理者のみ

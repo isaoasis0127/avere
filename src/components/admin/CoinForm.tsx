@@ -17,8 +17,7 @@ import {
   removeImage,
   saveReviewNotes,
   updateCoin,
-  uploadCoinImage,
-} from '@/lib/admin';
+  uploadCoinImage, setCoinPrice } from '@/lib/admin';
 import {
   CATEGORIES,
   EMPTY_INTRO,
@@ -32,16 +31,16 @@ import {
 
 const MATERIALS = ['', '金', '銀', '銅', '白金', 'その他'];
 
-type Props = { coin?: Coin; initialReviewNotes?: string };
+type Props = { coin?: Coin; initialReviewNotes?: string; initialPrice?: number };
 
-export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
+export default function CoinForm({ coin, initialReviewNotes = '', initialPrice = 0 }: Props) {
   const router = useRouter();
   const isNew = !coin;
   const coinId = useRef(coin?.id ?? '');
 
   const [f, setF] = useState({
     name: coin?.name ?? '',
-    price: coin && coin.price > 0 ? String(coin.price) : '',
+    price: initialPrice > 0 ? String(initialPrice) : coin && coin.price > 0 ? String(coin.price) : '',
     category: coin?.category ?? '',
     managementNo: coin?.managementNo ?? '',
     ngcCert: coin?.ngcCert ?? '',
@@ -277,7 +276,7 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
     setError('');
     const price = Number(f.price.replace(/[^\d]/g, ''));
     if (!f.name.trim()) return setError('名称を入力してください。');
-    if (f.price.trim() && (!Number.isFinite(price) || price <= 0)) return setError('参考価格は数字で入力してください（空欄でもかまいません）。');
+    if (f.price.trim() && (!Number.isFinite(price) || price <= 0)) return setError('価格は数字で入力してください（空欄なら価格未定）。');
     if (f.published && images.length === 0) return setError('公開するには画像を1枚以上登録してください（非公開なら画像なしで保存できます）。');
     const cert = f.ngcCert.trim() ? normalizeNgcCert(f.ngcCert) : '';
     if (f.ngcCert.trim() && !cert) return setError('NGC 鑑定番号は「1234567-123」の形で入力してください。');
@@ -288,7 +287,8 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
       const id = getId();
       const fields: CoinFields = {
         name: f.name.trim(),
-        price: f.price.trim() ? price : 0,
+        // 価格は公開ページから読めない coinPrices に保存する（ここは常に 0）
+        price: 0,
         category: f.category,
         managementNo: f.managementNo.trim(),
         ngcCert: cert,
@@ -312,6 +312,7 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
       if (isNew) await createCoin(id, fields);
       else await updateCoin(id, fields);
       await saveReviewNotes(id, reviewNotes.trim());
+      await setCoinPrice(id, f.price.trim() ? price : 0);
       await Promise.all(removedPaths.map(removeImage));
       freshPaths.current.clear();
       setDirty(false);
@@ -488,7 +489,7 @@ export default function CoinForm({ coin, initialReviewNotes = '' }: Props) {
               </select>
             </div>
             <div className="field" style={{ maxWidth: 320 }}>
-              <label htmlFor="c-price">参考価格（円・任意／公開ページには表示されません）</label>
+              <label htmlFor="c-price">価格（円）— 価格表示版（/price）にだけ表示されます。空欄は「価格未定」</label>
               <input id="c-price" className="input" inputMode="numeric" style={{ textAlign: 'right' }} value={f.price} onChange={set('price')} placeholder="1000000" />
             </div>
           </fieldset>

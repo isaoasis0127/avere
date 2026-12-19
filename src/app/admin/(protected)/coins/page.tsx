@@ -3,22 +3,66 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { deleteCoin, listAllCoins, setCoinPublished } from '@/lib/admin';
+import { deleteCoin, listAllCoins, listCoinPrices, setCoinPrice, setCoinPublished } from '@/lib/admin';
 import { formatDate, ngcLookupUrl, originLabel } from '@/lib/format';
 import type { Coin } from '@/lib/types';
 
-type Filter = 'all' | 'pub' | 'priv' | 'noimage';
+type Filter = 'all' | 'pub' | 'priv' | 'noimage' | 'noprice';
+
+/** 一覧からその場で価格（円）を入力する欄。フォーカスを外すか Enter で保存 */
+function PriceCell({ id, value, onSaved, onError }: { id: string; value: number; onSaved: (n: number) => void; onError: () => void }) {
+  const [v, setV] = useState(value > 0 ? value.toLocaleString('ja-JP') : '');
+  const [state, setState] = useState<'' | 'saving' | 'saved'>('');
+  useEffect(() => setV(value > 0 ? value.toLocaleString('ja-JP') : ''), [value]);
+  async function save() {
+    const n = Number(v.replace(/[^\d]/g, '')) || 0;
+    if (n === value) return setV(n > 0 ? n.toLocaleString('ja-JP') : '');
+    setState('saving');
+    try {
+      await setCoinPrice(id, n);
+      onSaved(n);
+      setState('saved');
+      setTimeout(() => setState(''), 1500);
+    } catch {
+      setState('');
+      onError();
+    }
+  }
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      <span className="cell-sub">¥</span>
+      <input
+        className="input"
+        inputMode="numeric"
+        aria-label="価格（円）"
+        placeholder="未定"
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+        style={{ width: 120, textAlign: 'right', padding: '6px 8px' }}
+      />
+      <span className="cell-sub" aria-live="polite" style={{ width: 36 }}>
+        {state === 'saving' ? '保存中' : state === 'saved' ? '保存済' : ''}
+      </span>
+    </span>
+  );
+}
 
 export default function AdminCoinsPage() {
   const [coins, setCoins] = useState<Coin[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
+  const [prices, setPrices] = useState<Record<string, number>>({});
 
   useEffect(() => {
     // 一括エントリー後のリンク（?filter=noimage）に対応
     const f = new URLSearchParams(window.location.search).get('filter');
-    if (f === 'noimage' || f === 'pub' || f === 'priv') setFilter(f);
+    if (f === 'noimage' || f === 'pub' || f === 'priv' || f === 'noprice') setFilter(f);
+    listCoinPrices()
+      .then(setPrices)
+      .catch(() => undefined);
     listAllCoins()
       .then(setCoins)
       .catch(() => setError('コインを読み込めませんでした。'));
@@ -27,8 +71,8 @@ export default function AdminCoinsPage() {
   const counts = useMemo(() => {
     const list = coins ?? [];
     const pub = list.filter((c) => c.published).length;
-    return { all: list.length, pub, priv: list.length - pub, noimage: list.filter((c) => c.images.length === 0).length };
-  }, [coins]);
+    return { all: list.length, pub, priv: list.length - pub, noimage: list.filter((c) => c.images.length === 0).length, noprice: list.filter((c) => !prices[c.id]).length };
+  }, [coins, prices]);
 
   const rows = useMemo(() => {
     const kw = q.trim().toLowerCase();
@@ -36,10 +80,11 @@ export default function AdminCoinsPage() {
       if (filter === 'pub' && !c.published) return false;
       if (filter === 'priv' && c.published) return false;
       if (filter === 'noimage' && c.images.length > 0) return false;
+      if (filter === 'noprice' && prices[c.id]) return false;
       if (!kw) return true;
       return [c.name, c.country, c.year, c.managementNo, c.ngcCert].some((v) => v.toLowerCase().includes(kw));
     });
-  }, [coins, filter, q]);
+  }, [coins, filter, q, prices]);
 
   async function toggle(c: Coin) {
     const next = !c.published;
@@ -71,6 +116,7 @@ export default function AdminCoinsPage() {
     ['pub', '公開中'],
     ['priv', '非公開'],
     ['noimage', '画像なし'],
+    ['noprice', '価格未定'],
   ];
 
   return (
@@ -130,6 +176,7 @@ export default function AdminCoinsPage() {
                 <th>コイン名</th>
                 <th>管理番号 / NGC</th>
                 <th>カテゴリ</th>
+                <th>価格（価格表示版）</th>
                 <th>掲載</th>
                 <th>更新日</th>
                 <th>操作</th>
@@ -160,6 +207,14 @@ export default function AdminCoinsPage() {
                     )}
                   </td>
                   <td className="cell-sub">{c.category || '—'}</td>
+                  <td>
+                    <PriceCell
+                      id={c.id}
+                      value={prices[c.id] ?? 0}
+                      onSaved={(n) => setPrices((p) => ({ ...p, [c.id]: n }))}
+                      onError={() => setError(`「${c.name}」の価格を保存できませんでした。`)}
+                    />
+                  </td>
                   <td>
                     <button type="button" className="toggle" aria-pressed={c.published} aria-label={`${c.name}の掲載を切り替え`} onClick={() => toggle(c)}>
                       <span className="toggle-track">

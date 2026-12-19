@@ -65,7 +65,31 @@ export async function setCoinPublished(id: string, published: boolean) {
 export async function deleteCoin(coin: Coin) {
   await deleteDoc(doc(db(), 'coins', coin.id));
   await deleteDoc(doc(db(), 'coinPrivate', coin.id)).catch(() => undefined);
+  await deleteDoc(doc(db(), 'coinPrices', coin.id)).catch(() => undefined);
   await Promise.all(coin.images.map((i) => removeImage(i.path)));
+}
+
+// ---------- 価格（価格表示版 /price だけに表示。公開ページからは読めない） ----------
+
+export async function getCoinPrice(id: string): Promise<number> {
+  const d = await getDoc(doc(db(), 'coinPrices', id));
+  return d.exists() ? Number(d.data().price ?? 0) : 0;
+}
+
+export async function listCoinPrices(): Promise<Record<string, number>> {
+  const snap = await getDocs(collection(db(), 'coinPrices'));
+  const out: Record<string, number> = {};
+  snap.docs.forEach((d) => {
+    const n = Number(d.data().price ?? 0);
+    if (n > 0) out[d.id] = n;
+  });
+  return out;
+}
+
+/** 0 を渡すと価格未定にする */
+export async function setCoinPrice(id: string, price: number) {
+  if (price > 0) await setDoc(doc(db(), 'coinPrices', id), { price, updatedAt: serverTimestamp() });
+  else await deleteDoc(doc(db(), 'coinPrices', id));
 }
 
 // ---------- 管理者専用メモ（要確認事項） ----------

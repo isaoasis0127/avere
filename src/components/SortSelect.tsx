@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 
-export default function SortSelect({ value, cat }: { value: string; cat?: string }) {
+export default function SortSelect({ value, cat, base = '' }: { value: string; cat?: string; base?: string }) {
   const router = useRouter();
   return (
     <label className="cat-select">
@@ -14,7 +14,8 @@ export default function SortSelect({ value, cat }: { value: string; cat?: string
           if (cat) q.set('cat', cat);
           if (e.target.value !== 'new') q.set('sort', e.target.value);
           const qs = q.toString();
-          router.push(qs ? `/?${qs}` : '/', { scroll: false });
+          const top = base || '/';
+          router.push(qs ? `${top}?${qs}` : top, { scroll: false });
         }}
       >
         <option value="new">新着順</option>
