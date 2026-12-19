@@ -124,6 +124,9 @@ export default function AdminCoinsPage() {
       <div className="admin-head">
         <h1 className="mincho">商品管理</h1>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <Link href="/admin/coins/prices" className="btn">
+          価格の一括登録
+        </Link>
         <Link href="/admin/coins/import" className="btn">
           在庫システムから取り込み
         </Link>

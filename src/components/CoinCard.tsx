@@ -29,7 +29,7 @@ export default function CoinCard({ coin, eager, base = '', price }: Props) {
       </div>
       {origin && <div className="cat-card-origin">{origin}</div>}
       {price !== undefined && (
-        <div className="cat-card-price">{price > 0 ? formatYen(price) : <span className="cat-price-none">価格未定</span>}</div>
+        <div className="cat-card-price">{price > 0 ? <>{formatYen(price)}<span className="cat-price-note">（税込）</span></> : <span className="cat-price-none">価格未定</span>}</div>
       )}
     </Link>
   );

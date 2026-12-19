@@ -80,7 +80,10 @@ export default async function CoinDetailView({ id, base = '', prices }: Props) {
             {prices && (
               <div className="cat-price">
                 {prices[coin.id] ? (
-                  formatYen(prices[coin.id])
+                  <>
+                    {formatYen(prices[coin.id])}
+                    <span className="cat-price-note">（税込）</span>
+                  </>
                 ) : (
                   <span className="cat-price-none">価格未定</span>
                 )}
