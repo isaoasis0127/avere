@@ -9,10 +9,10 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    // priceViewers/{uid} が存在するユーザー（価格表示版のサーバーが使う閲覧専用アカウント）
+    // 価格表示版のサーバーが使う閲覧専用アカウント（UID は scripts/setup-price.ps1 が書き込む）
     function isPriceViewer() {
       return request.auth != null
-        && exists(/databases/$(database)/documents/priceViewers/$(request.auth.uid));
+        && request.auth.uid in ['QdswueGZHVQMwNg3jX0FRod96ks2' /*PRICE_VIEWER_UIDS*/];
     }
 
     function str(v, min, max) {
@@ -56,11 +56,6 @@ service cloud.firestore {
         && request.resource.data.price is number
         && request.resource.data.price > 0;
       allow delete: if isAdmin();
-    }
-
-    // 価格閲覧用アカウントの登録先。追加は Firebase コンソールから
-    match /priceViewers/{uid} {
-      allow read, write: if false;
     }
 
     // 問い合わせ：誰でも送信（作成）のみ可能。閲覧・更新は管理者のみ
