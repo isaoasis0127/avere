@@ -2,7 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 
-export default function SortSelect({ value, cat, base = '' }: { value: string; cat?: string; base?: string }) {
+type Props = { value: string; cat?: string; base?: string; view?: string; withPrice?: boolean };
+
+export default function SortSelect({ value, cat, base = '', view = 'card', withPrice }: Props) {
   const router = useRouter();
   return (
     <label className="cat-select">
@@ -13,6 +15,7 @@ export default function SortSelect({ value, cat, base = '' }: { value: string; c
           const q = new URLSearchParams();
           if (cat) q.set('cat', cat);
           if (e.target.value !== 'new') q.set('sort', e.target.value);
+          if (view !== 'card') q.set('view', view);
           const qs = q.toString();
           const top = base || '/';
           router.push(qs ? `${top}?${qs}` : top, { scroll: false });
@@ -21,6 +24,8 @@ export default function SortSelect({ value, cat, base = '' }: { value: string; c
         <option value="new">新着順</option>
         <option value="old">登録の古い順</option>
         <option value="name">名前順</option>
+        {withPrice && <option value="price_desc">価格の高い順</option>}
+        {withPrice && <option value="price_asc">価格の安い順</option>}
       </select>
     </label>
   );

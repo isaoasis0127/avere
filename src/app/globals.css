@@ -609,3 +609,37 @@ textarea.input { resize: vertical; min-height: 140px; }
 .cat-price-none { font-size: 13px; font-weight: 400; color: #8a8378; }
 .cat-nav-badge { align-self: center; padding: 3px 10px; border: 1px solid currentColor; font-size: 11px; letter-spacing: .12em; }
 .cat-price-note { margin-left: 4px; font-size: 12px; font-weight: 400; color: #8a8378; }
+
+/* ---- 価格表示版：集計と一覧表 ---- */
+.cat-sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0 0 24px; background: var(--c-line); border: 1px solid var(--c-line); }
+.cat-sum > div { background: #fff; padding: 14px 16px; }
+.cat-sum dt { font-size: 12px; color: #8a8378; letter-spacing: .04em; }
+.cat-sum dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cat-sum dd.cat-sum-main { font-size: 22px; }
+@media (max-width: 640px) { .cat-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cat-toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.cat-view { display: inline-flex; border: 1px solid var(--c-line); }
+.cat-view a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; font-size: 13px; text-decoration: none; color: var(--c-ink); }
+.cat-view a + a { border-left: 1px solid var(--c-line); }
+.cat-view a[aria-current="true"] { background: var(--c-ink); color: #fff; }
+.cat-table-wrap { overflow-x: auto; border: 1px solid var(--c-line); }
+.cat-table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+.cat-table th, .cat-table td { padding: 10px 12px; border-bottom: 1px solid var(--c-line); text-align: left; vertical-align: middle; white-space: nowrap; }
+.cat-table thead th { font-size: 12px; font-weight: 500; color: #8a8378; background: #faf8f4; letter-spacing: .04em; }
+.cat-table td:nth-child(3) { white-space: normal; min-width: 220px; }
+.cat-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.cat-table .muted { color: #8a8378; font-size: 13px; }
+.cat-table tfoot th, .cat-table tfoot td { font-weight: 600; background: #faf8f4; border-bottom: 0; }
+.cat-table tbody tr:hover { background: #fcfbf8; }
+.cat-table-img { display: block; width: 44px; height: 44px; object-fit: cover; border-radius: 50%; background: #f1ede6; }
+.cat-table-name { color: var(--c-ink); text-decoration: none; font-weight: 500; }
+.cat-table-name:hover { text-decoration: underline; }
+.cat-bycat { margin-top: 40px; }
+.cat-bycat h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+.cat-layout > * { min-width: 0; }
+@media (max-width: 640px) {
+  .cat-table .sp-hide { display: none; }
+  .cat-table th, .cat-table td { padding: 10px 8px; }
+  .cat-table td:nth-child(3) { min-width: 0; }
+}
+@media (max-width: 640px) { .cat-table-img { width: 36px; height: 36px; } .cat-table tfoot th { white-space: normal; } }
