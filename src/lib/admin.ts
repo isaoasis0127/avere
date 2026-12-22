@@ -17,6 +17,7 @@ import {
 import { auth, db } from './firebase';
 import { toCoin } from './coins';
 import type { AiDraft, Coin, CoinFields, CoinImage, CoinIntro, Inquiry, InquiryStatus, LabelRead, PriceInfo } from './types';
+import { MEMO_MAX } from './types';
 
 // ---------- 権限 ----------
 
@@ -71,14 +72,15 @@ export async function deleteCoin(coin: Coin) {
 
 // ---------- 価格・成約価格・手元（価格表示版 /price と管理画面だけ。公開ページからは読めない） ----------
 
-export async function getCoinPrice(id: string): Promise<number> {
+export async function getCoinInternal(id: string): Promise<{ price: number; memo: string }> {
   const d = await getDoc(doc(db(), 'coinPrices', id));
-  return d.exists() ? Number(d.data().price ?? 0) : 0;
+  if (!d.exists()) return { price: 0, memo: '' };
+  return { price: Number(d.data().price ?? 0), memo: String(d.data().memo ?? '') };
 }
 
 export async function listPriceInfo(): Promise<PriceInfo> {
   const snap = await getDocs(collection(db(), 'coinPrices'));
-  const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {} };
+  const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {} };
   snap.docs.forEach((d) => {
     const x = d.data();
     const p = Number(x.price ?? 0);
@@ -86,12 +88,13 @@ export async function listPriceInfo(): Promise<PriceInfo> {
     if (p > 0) out.prices[d.id] = p;
     if (s > 0) out.soldPrices[d.id] = s;
     if (x.inHand === true) out.inHand[d.id] = true;
+    if (typeof x.memo === 'string' && x.memo.trim()) out.memos[d.id] = x.memo;
   });
   return out;
 }
 
 /** 既存の値を残したまま一部だけ更新する */
-async function mergeInternal(id: string, data: { price?: number; soldPrice?: number; inHand?: boolean }) {
+async function mergeInternal(id: string, data: { price?: number; soldPrice?: number; inHand?: boolean; memo?: string }) {
   await setDoc(doc(db(), 'coinPrices', id), { ...data, updatedAt: serverTimestamp() }, { merge: true });
 }
 
@@ -107,6 +110,11 @@ export async function setSoldPrice(id: string, soldPrice: number) {
 
 export async function setInHand(id: string, inHand: boolean) {
   await mergeInternal(id, { inHand });
+}
+
+/** メモ（価格表示版に表示される） */
+export async function setMemo(id: string, memo: string) {
+  await mergeInternal(id, { memo: memo.trim().slice(0, MEMO_MAX) });
 }
 
 /** 売却済み／販売中の切り替え（公開カタログの表示に影響） */

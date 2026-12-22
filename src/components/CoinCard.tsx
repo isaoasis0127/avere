@@ -13,9 +13,11 @@ type Props = {
   price?: number;
   /** 価格表示版のときだけ渡す */
   inHand?: boolean;
+  /** 価格表示版のときだけ渡す */
+  memo?: string;
 };
 
-export default function CoinCard({ coin, eager, base = '', price, inHand }: Props) {
+export default function CoinCard({ coin, eager, base = '', price, inHand, memo }: Props) {
   const grade = gradeLabel(coin.gradingCompany, coin.grade);
   const origin = originLabel(coin.country, coin.year);
   return (
@@ -47,6 +49,7 @@ export default function CoinCard({ coin, eager, base = '', price, inHand }: Prop
           )}
         </div>
       )}
+      {memo && <div className="cat-memo cat-memo-card">{memo}</div>}
     </Link>
   );
 }

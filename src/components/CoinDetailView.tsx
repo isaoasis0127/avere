@@ -97,6 +97,12 @@ export default async function CoinDetailView({ id, base = '', info }: Props) {
                 )}
               </div>
             )}
+            {info?.memos[coin.id] && (
+              <div className="cat-memo-box">
+                <div className="cat-memo-head">メモ</div>
+                <div className="cat-memo">{info.memos[coin.id]}</div>
+              </div>
+            )}
             {coin.intro.overview && <p className="cat-lead">{coin.intro.overview}</p>}
 
             {ngcLookupUrl(coin.ngcCert, coin.ngcLookup) && (

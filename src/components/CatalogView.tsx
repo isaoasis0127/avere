@@ -7,7 +7,7 @@ import { cachedPublishedCoins } from '@/lib/cached';
 import { coverImage, isNewCoin, sortCoins, type SortKey } from '@/lib/coins';
 import { formatYen, gradeLabel } from '@/lib/format';
 import { shownPrice } from '@/lib/priceInfo';
-import { CATEGORIES, type Coin, type PriceInfo } from '@/lib/types';
+import { CATEGORIES, EMPTY_PRICE_INFO, type Coin, type PriceInfo } from '@/lib/types';
 
 type Sort = SortKey | 'price_desc' | 'price_asc';
 type View = 'card' | 'table';
@@ -75,7 +75,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
 
   const cat = filters.some((f) => f.key === searchParams.cat) ? (searchParams.cat as string) : '';
   const filtered = cat === 'new' ? pool.filter((c) => isNewCoin(c, now)) : cat ? pool.filter((c) => c.category === cat) : pool;
-  const pi = info ?? { prices: {}, soldPrices: {}, inHand: {} };
+  const pi = info ?? EMPTY_PRICE_INFO;
   const sorted =
     sort === 'price_desc' || sort === 'price_asc'
       ? // 価格順。価格未定は最後
@@ -238,6 +238,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                               {c.sold && <span className="cat-flag cat-flag-sold">売却済み</span>}
                               {info.inHand[c.id] && <span className="cat-flag cat-flag-hand">手元</span>}
                             </div>
+                            {info.memos[c.id] && <div className="cat-memo">{info.memos[c.id]}</div>}
                           </td>
                           <td className="muted sp-hide">{c.sold ? '売却済み' : '販売中'}</td>
                           <td className="muted sp-hide">{c.category || '—'}</td>
@@ -293,6 +294,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                     base={base}
                     price={info ? shownPrice(c, info) : undefined}
                     inHand={info ? Boolean(info.inHand[c.id]) : undefined}
+                    memo={info?.memos[c.id]}
                   />
                 ))}
               </div>

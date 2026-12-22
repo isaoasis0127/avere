@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { deleteCoin, listAllCoins, listPriceInfo, setCoinPrice, setCoinPublished, setCoinSold, setInHand, setSoldPrice } from '@/lib/admin';
+import { deleteCoin, listAllCoins, listPriceInfo, setCoinPrice, setCoinPublished, setCoinSold, setInHand, setMemo, setSoldPrice } from '@/lib/admin';
 import { formatDate, ngcLookupUrl, originLabel } from '@/lib/format';
 import { EMPTY_PRICE_INFO, type Coin, type PriceInfo } from '@/lib/types';
 
@@ -63,6 +63,44 @@ function PriceCell({
   );
 }
 
+/** 一覧からその場でメモを入力する欄（価格表示版に表示）。フォーカスを外すと保存 */
+function MemoCell({ value, save, onSaved, onError }: { value: string; save: (v: string) => Promise<void>; onSaved: (v: string) => void; onError: () => void }) {
+  const [v, setV] = useState(value);
+  const [state, setState] = useState<'' | 'saving' | 'saved'>('');
+  useEffect(() => setV(value), [value]);
+  async function commit() {
+    if (v.trim() === value.trim()) return;
+    setState('saving');
+    try {
+      await save(v);
+      onSaved(v.trim());
+      setState('saved');
+      setTimeout(() => setState(''), 1500);
+    } catch {
+      setState('');
+      onError();
+    }
+  }
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <textarea
+        className="input"
+        aria-label="メモ（価格表示版に表示）"
+        placeholder="メモ"
+        rows={2}
+        maxLength={2000}
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={commit}
+        style={{ width: 200, padding: '6px 8px', fontSize: 13, resize: 'vertical' }}
+      />
+      <span className="cell-sub" aria-live="polite" style={{ minHeight: 16 }}>
+        {state === 'saving' ? '保存中' : state === 'saved' ? '保存済' : ''}
+      </span>
+    </span>
+  );
+}
+
 export default function AdminCoinsPage() {
   const [coins, setCoins] = useState<Coin[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
@@ -104,7 +142,7 @@ export default function AdminCoinsPage() {
       if (filter === 'sold' && !c.sold) return false;
       if (filter === 'hand' && !info.inHand[c.id]) return false;
       if (!kw) return true;
-      return [c.name, c.country, c.year, c.managementNo, c.ngcCert].some((v) => v.toLowerCase().includes(kw));
+      return [c.name, c.country, c.year, c.managementNo, c.ngcCert, info.memos[c.id] ?? ''].some((v) => v.toLowerCase().includes(kw));
     });
   }, [coins, filter, q, prices, info]);
 
@@ -202,7 +240,7 @@ export default function AdminCoinsPage() {
             <path d="M21 21l-4.5-4.5" />
           </svg>
           <span className="sr-only">検索</span>
-          <input type="search" placeholder="名称・管理番号・鑑定番号で検索" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" placeholder="名称・管理番号・鑑定番号・メモで検索" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
       </div>
 
@@ -228,6 +266,7 @@ export default function AdminCoinsPage() {
                 <th>価格（価格表示版）</th>
                 <th>状態</th>
                 <th>手元</th>
+                <th>メモ（価格表示版）</th>
                 <th>掲載</th>
                 <th>更新日</th>
                 <th>操作</th>
@@ -298,6 +337,14 @@ export default function AdminCoinsPage() {
                       checked={Boolean(info.inHand[c.id])}
                       onChange={(e) => handToggle(c, e.target.checked)}
                       style={{ width: 18, height: 18 }}
+                    />
+                  </td>
+                  <td>
+                    <MemoCell
+                      value={info.memos[c.id] ?? ''}
+                      save={(v) => setMemo(c.id, v)}
+                      onSaved={(v) => setInfo((x) => ({ ...x, memos: { ...x.memos, [c.id]: v } }))}
+                      onError={() => setError(`「${c.name}」のメモを保存できませんでした。`)}
                     />
                   </td>
                   <td>

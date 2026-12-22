@@ -17,7 +17,7 @@ import {
   removeImage,
   saveReviewNotes,
   updateCoin,
-  uploadCoinImage, setCoinPrice } from '@/lib/admin';
+  uploadCoinImage, setCoinPrice, setMemo } from '@/lib/admin';
 import {
   CATEGORIES,
   EMPTY_INTRO,
@@ -31,9 +31,10 @@ import {
 
 const MATERIALS = ['', '金', '銀', '銅', '白金', 'その他'];
 
-type Props = { coin?: Coin; initialReviewNotes?: string; initialPrice?: number };
+type Props = { coin?: Coin; initialReviewNotes?: string; initialPrice?: number; initialMemo?: string };
 
-export default function CoinForm({ coin, initialReviewNotes = '', initialPrice = 0 }: Props) {
+export default function CoinForm({ coin, initialReviewNotes = '', initialPrice = 0, initialMemo = '' }: Props) {
+  const [memo, setMemoText] = useState(initialMemo);
   const router = useRouter();
   const isNew = !coin;
   const coinId = useRef(coin?.id ?? '');
@@ -315,6 +316,7 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
       else await updateCoin(id, fields);
       await saveReviewNotes(id, reviewNotes.trim());
       await setCoinPrice(id, f.price.trim() ? price : 0);
+      if (memo.trim() !== initialMemo.trim()) await setMemo(id, memo);
       await Promise.all(removedPaths.map(removeImage));
       freshPaths.current.clear();
       setDirty(false);
@@ -493,6 +495,18 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
             <div className="field" style={{ maxWidth: 320 }}>
               <label htmlFor="c-price">価格（円）— 価格表示版（/price）にだけ表示されます。空欄は「価格未定」</label>
               <input id="c-price" className="input" inputMode="numeric" style={{ textAlign: 'right' }} value={f.price} onChange={set('price')} placeholder="1000000" />
+            </div>
+            <div className="field">
+              <label htmlFor="c-memo">メモ — 価格表示版（/price）にだけ表示されます</label>
+              <textarea
+                id="c-memo"
+                className="input"
+                rows={3}
+                maxLength={2000}
+                value={memo}
+                onChange={(e) => (setMemoText(e.target.value), touch())}
+                placeholder="例：12/20 ○○様に成約／委託先に出品中 など"
+              />
             </div>
           </fieldset>
 

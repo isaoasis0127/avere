@@ -29,7 +29,10 @@ async function viewerToken(): Promise<string> {
 }
 
 type FsNum = { integerValue?: string; doubleValue?: number };
-type FsDoc = { name: string; fields?: { price?: FsNum; soldPrice?: FsNum; inHand?: { booleanValue?: boolean } } };
+type FsDoc = {
+  name: string;
+  fields?: { price?: FsNum; soldPrice?: FsNum; inHand?: { booleanValue?: boolean }; memo?: { stringValue?: string } };
+};
 
 const num = (v?: FsNum) => (v?.integerValue !== undefined ? Number(v.integerValue) : Number(v?.doubleValue ?? 0));
 
@@ -40,7 +43,7 @@ async function loadPrices(): Promise<PriceInfo> {
   }
   try {
     const t = await viewerToken();
-    const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {} };
+    const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {} };
     let pageToken = '';
     do {
       const url = new URL(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/coinPrices`);
@@ -57,6 +60,8 @@ async function loadPrices(): Promise<PriceInfo> {
         if (Number.isFinite(p) && p > 0) out.prices[id] = p;
         if (Number.isFinite(s) && s > 0) out.soldPrices[id] = s;
         if (d.fields?.inHand?.booleanValue === true) out.inHand[id] = true;
+        const memo = d.fields?.memo?.stringValue ?? '';
+        if (memo.trim()) out.memos[id] = memo;
       }
       pageToken = data.nextPageToken ?? '';
     } while (pageToken);

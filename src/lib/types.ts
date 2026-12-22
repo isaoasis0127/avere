@@ -72,9 +72,13 @@ export type PriceInfo = {
   soldPrices: Record<string, number>;
   /** 手元にあるコイン */
   inHand: Record<string, boolean>;
+  /** メモ（管理画面で入力し、価格表示版に表示） */
+  memos: Record<string, string>;
 };
 
-export const EMPTY_PRICE_INFO: PriceInfo = { prices: {}, soldPrices: {}, inHand: {} };
+export const MEMO_MAX = 2000;
+
+export const EMPTY_PRICE_INFO: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {} };
 
 /** 管理者専用メモ（公開ページからは読めない別コレクションに保存） */
 export type CoinPrivate = {
