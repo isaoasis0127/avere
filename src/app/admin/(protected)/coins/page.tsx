@@ -3,9 +3,9 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { deleteCoin, listAllCoins, listPriceInfo, setCoinPrice, setCoinPublished, setCoinSold, setInHand, setMemo, setSoldPrice } from '@/lib/admin';
-import { formatDate, ngcLookupUrl, originLabel } from '@/lib/format';
-import { EMPTY_PRICE_INFO, type Coin, type PriceInfo } from '@/lib/types';
+import { deleteCoin, listAllCoins, listPriceInfo, setCoinPrice, setCoinPublished, setCoinSold, setCost, setInHand, setMemo, setSoldPrice } from '@/lib/admin';
+import { formatDate, formatYen, ngcLookupUrl, originLabel } from '@/lib/format';
+import { COST_KEYS, EMPTY_COST, EMPTY_PRICE_INFO, costTotal, type Coin, type CoinCost, type PriceInfo } from '@/lib/types';
 
 type Filter = 'all' | 'pub' | 'priv' | 'noimage' | 'noprice' | 'sale' | 'sold' | 'hand';
 
@@ -96,6 +96,84 @@ function MemoCell({ value, save, onSaved, onError }: { value: string; save: (v: 
       />
       <span className="cell-sub" aria-live="polite" style={{ minHeight: 16 }}>
         {state === 'saving' ? '保存中' : state === 'saved' ? '保存済' : ''}
+      </span>
+    </span>
+  );
+}
+
+const COST_FIELDS: { key: keyof CoinCost; label: string }[] = [
+  { key: 'costUsd', label: '仕入 USD' },
+  { key: 'costJpy', label: '仕入 JPY' },
+  { key: 'shipUsd', label: '輸送 USD' },
+  { key: 'shipJpy', label: '輸送 JPY' },
+  { key: 'dutyUsd', label: '関税 USD' },
+  { key: 'dutyJpy', label: '関税 JPY' },
+];
+
+/** 一覧からその場で原価を入力する欄。「入力」で開き、「保存」で保存 */
+function CostCell({ value, save, onSaved, onError }: { value?: CoinCost; save: (c: CoinCost) => Promise<void>; onSaved: (c: CoinCost) => void; onError: () => void }) {
+  const cur = value ?? EMPTY_COST;
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [v, setV] = useState<Record<keyof CoinCost, string>>(() => toText(cur));
+  function toText(c: CoinCost) {
+    return Object.fromEntries(COST_KEYS.map((k) => [k, c[k] > 0 ? String(c[k]) : ''])) as Record<keyof CoinCost, string>;
+  }
+  const parsed = Object.fromEntries(
+    COST_KEYS.map((k) => {
+      const n = Number(v[k].replace(/[^\d.]/g, ''));
+      return [k, Number.isFinite(n) && n > 0 ? n : 0];
+    }),
+  ) as CoinCost;
+  async function commit() {
+    setSaving(true);
+    try {
+      await save(parsed);
+      onSaved(parsed);
+      setOpen(false);
+    } catch {
+      onError();
+    }
+    setSaving(false);
+  }
+  if (!open)
+    return (
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+        <span>{costTotal(cur) ? formatYen(costTotal(cur)) : <span className="cell-sub">未入力</span>}</span>
+        <button
+          type="button"
+          className="btn"
+          style={{ padding: '4px 10px', minHeight: 0, fontSize: 12 }}
+          onClick={() => (setV(toText(cur)), setOpen(true))}
+        >
+          {costTotal(cur) ? '編集' : '入力'}
+        </button>
+      </span>
+    );
+  return (
+    <span style={{ display: 'grid', gridTemplateColumns: 'auto 110px', gap: '4px 6px', alignItems: 'center', fontSize: 12 }}>
+      {COST_FIELDS.map((f) => (
+        <label key={f.key} style={{ display: 'contents' }}>
+          <span className="cell-sub">{f.label}</span>
+          <input
+            className="input"
+            inputMode="decimal"
+            value={v[f.key]}
+            onChange={(e) => setV((x) => ({ ...x, [f.key]: e.target.value }))}
+            style={{ padding: '4px 6px', textAlign: 'right', fontSize: 13 }}
+          />
+        </label>
+      ))}
+      <span className="cell-sub">合計 JPY</span>
+      <strong style={{ textAlign: 'right' }}>{formatYen(costTotal(parsed))}</strong>
+      <span />
+      <span style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+        <button type="button" className="btn" style={{ padding: '4px 8px', minHeight: 0, fontSize: 12 }} onClick={() => setOpen(false)} disabled={saving}>
+          取消
+        </button>
+        <button type="button" className="btn btn-primary" style={{ padding: '4px 8px', minHeight: 0, fontSize: 12 }} onClick={commit} disabled={saving}>
+          {saving ? '保存中' : '保存'}
+        </button>
       </span>
     </span>
   );
@@ -264,6 +342,7 @@ export default function AdminCoinsPage() {
                 <th>管理番号 / NGC</th>
                 <th>カテゴリ</th>
                 <th>価格（価格表示版）</th>
+                <th>原価（JPY）</th>
                 <th>状態</th>
                 <th>手元</th>
                 <th>メモ（価格表示版）</th>
@@ -317,6 +396,14 @@ export default function AdminCoinsPage() {
                         />
                       </div>
                     )}
+                  </td>
+                  <td>
+                    <CostCell
+                      value={info.costs[c.id]}
+                      save={(x) => setCost(c.id, x)}
+                      onSaved={(x) => setInfo((i) => ({ ...i, costs: { ...i.costs, [c.id]: x } }))}
+                      onError={() => setError(`「${c.name}」の原価を保存できませんでした。`)}
+                    />
                   </td>
                   <td>
                     <select
