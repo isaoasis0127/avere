@@ -12,7 +12,7 @@ service cloud.firestore {
     // 価格表示版のサーバーが使う閲覧専用アカウント（UID は scripts/setup-price.ps1 が書き込む）
     function isPriceViewer() {
       return request.auth != null
-        && request.auth.uid in [/*PRICE_VIEWER_UIDS*/];
+        && request.auth.uid in ['QdswueGZHVQMwNg3jX0FRod96ks2' /*PRICE_VIEWER_UIDS*/];
     }
 
     function str(v, min, max) {
