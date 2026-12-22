@@ -55,12 +55,26 @@ export type Coin = {
   intro: CoinIntro;
   /** 見本（サンプル）商品として明示する */
   isSample: boolean;
+  /** 売却済み。公開カタログには出さず、価格表示版（/price）と管理画面にだけ出す */
+  sold: boolean;
   published: boolean;
   createdAt: number;
   updatedAt: number;
 };
 
 export type CoinFields = Omit<Coin, 'id' | 'createdAt' | 'updatedAt'>;
+
+/** 価格表示版・管理画面だけで使う社内情報（coinPrices コレクション。公開ページからは読めない） */
+export type PriceInfo = {
+  /** 販売価格（円） */
+  prices: Record<string, number>;
+  /** 成約価格（円）。売却済みのコインのみ */
+  soldPrices: Record<string, number>;
+  /** 手元にあるコイン */
+  inHand: Record<string, boolean>;
+};
+
+export const EMPTY_PRICE_INFO: PriceInfo = { prices: {}, soldPrices: {}, inHand: {} };
 
 /** 管理者専用メモ（公開ページからは読めない別コレクションに保存） */
 export type CoinPrivate = {

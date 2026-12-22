@@ -52,6 +52,7 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
     gradingCompany: coin?.gradingCompany ?? '',
     grade: coin?.grade ?? '',
     isSample: coin?.isSample ?? false,
+    sold: coin?.sold ?? false,
     published: coin?.published ?? false,
   });
   const [intro, setIntro] = useState<CoinIntro>(coin?.intro ?? EMPTY_INTRO);
@@ -307,6 +308,7 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
           appeal: intro.appeal.trim(),
         },
         isSample: f.isSample,
+        sold: f.sold,
         published: f.published,
       };
       if (isNew) await createCoin(id, fields);
@@ -608,6 +610,10 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
             <label className="check-row">
               <input type="checkbox" checked={f.isSample} onChange={(e) => (setF((s) => ({ ...s, isSample: e.target.checked })), touch())} />
               見本（サンプル）商品として表示する
+            </label>
+            <label className="check-row">
+              <input type="checkbox" checked={f.sold} onChange={(e) => (setF((s) => ({ ...s, sold: e.target.checked })), touch())} />
+              売却済み<small style={{ display: 'block', color: '#8a8378' }}>公開カタログには出さず、価格表示版に「売却済み」として表示します（公開中のままにしてください）。成約価格は商品管理の一覧で入力します。</small>
             </label>
           </fieldset>
 

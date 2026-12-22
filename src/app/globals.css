@@ -643,3 +643,23 @@ textarea.input { resize: vertical; min-height: 140px; }
   .cat-table td:nth-child(3) { min-width: 0; }
 }
 @media (max-width: 640px) { .cat-table-img { width: 36px; height: 36px; } .cat-table tfoot th { white-space: normal; } }
+
+/* ---- 価格表示版：売却済み・手元 ---- */
+.cat-badges { position: absolute; left: 10px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-badges .cat-badge { position: static; }
+.cat-badge-sold { background: #8a8378; }
+.cat-badge-hand { background: #2f5d50; }
+.cat-card.is-sold .cat-card-media, .cat-card.is-sold .cat-card-title, .cat-card.is-sold .cat-card-origin, .cat-card.is-sold .cat-card-price { opacity: .5; }
+.cat-card.is-sold .cat-badges { opacity: 1; }
+.cat-table tr.is-sold td, .cat-table tr.is-sold th { opacity: .5; }
+.cat-sum > div.is-sold dd, .cat-sum > div.is-sold dt { opacity: .6; }
+.cat-price.is-sold { color: #8a8378; }
+.cat-price-label { font-size: 12px; font-weight: 400; color: #8a8378; }
+.cat-flags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.cat-flag { display: inline-block; font-size: 11px; line-height: 1; padding: 4px 8px; border-radius: 20px; font-weight: 500; }
+.cat-flag-sold { background: #ebe7e0; color: #6b655c; }
+.cat-flag-hand { background: #e3efe9; color: #2f5d50; }
+.cat-price .cat-flags { margin: 0 0 8px; }
+.cat-filter-st { margin-bottom: 28px; }
+.cat-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .cat-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

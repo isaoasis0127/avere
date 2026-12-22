@@ -3,14 +3,28 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { deleteCoin, listAllCoins, listCoinPrices, setCoinPrice, setCoinPublished } from '@/lib/admin';
+import { deleteCoin, listAllCoins, listPriceInfo, setCoinPrice, setCoinPublished, setCoinSold, setInHand, setSoldPrice } from '@/lib/admin';
 import { formatDate, ngcLookupUrl, originLabel } from '@/lib/format';
-import type { Coin } from '@/lib/types';
+import { EMPTY_PRICE_INFO, type Coin, type PriceInfo } from '@/lib/types';
 
-type Filter = 'all' | 'pub' | 'priv' | 'noimage' | 'noprice';
+type Filter = 'all' | 'pub' | 'priv' | 'noimage' | 'noprice' | 'sale' | 'sold' | 'hand';
 
-/** 一覧からその場で価格（円）を入力する欄。フォーカスを外すか Enter で保存 */
-function PriceCell({ id, value, onSaved, onError }: { id: string; value: number; onSaved: (n: number) => void; onError: () => void }) {
+/** 一覧からその場で金額（円）を入力する欄。フォーカスを外すか Enter で保存 */
+function PriceCell({
+  value,
+  save: persist,
+  onSaved,
+  onError,
+  label = '価格（円）',
+  placeholder = '未定',
+}: {
+  value: number;
+  save: (n: number) => Promise<void>;
+  onSaved: (n: number) => void;
+  onError: () => void;
+  label?: string;
+  placeholder?: string;
+}) {
   const [v, setV] = useState(value > 0 ? value.toLocaleString('ja-JP') : '');
   const [state, setState] = useState<'' | 'saving' | 'saved'>('');
   useEffect(() => setV(value > 0 ? value.toLocaleString('ja-JP') : ''), [value]);
@@ -19,7 +33,7 @@ function PriceCell({ id, value, onSaved, onError }: { id: string; value: number;
     if (n === value) return setV(n > 0 ? n.toLocaleString('ja-JP') : '');
     setState('saving');
     try {
-      await setCoinPrice(id, n);
+      await persist(n);
       onSaved(n);
       setState('saved');
       setTimeout(() => setState(''), 1500);
@@ -34,8 +48,8 @@ function PriceCell({ id, value, onSaved, onError }: { id: string; value: number;
       <input
         className="input"
         inputMode="numeric"
-        aria-label="価格（円）"
-        placeholder="未定"
+        aria-label={label}
+        placeholder={placeholder}
         value={v}
         onChange={(e) => setV(e.target.value)}
         onBlur={save}
@@ -54,14 +68,15 @@ export default function AdminCoinsPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [error, setError] = useState('');
-  const [prices, setPrices] = useState<Record<string, number>>({});
+  const [info, setInfo] = useState<PriceInfo>(EMPTY_PRICE_INFO);
+  const prices = info.prices;
 
   useEffect(() => {
     // 一括エントリー後のリンク（?filter=noimage）に対応
     const f = new URLSearchParams(window.location.search).get('filter');
-    if (f === 'noimage' || f === 'pub' || f === 'priv' || f === 'noprice') setFilter(f);
-    listCoinPrices()
-      .then(setPrices)
+    if (f && ['noimage', 'pub', 'priv', 'noprice', 'sale', 'sold', 'hand'].includes(f)) setFilter(f as Filter);
+    listPriceInfo()
+      .then(setInfo)
       .catch(() => undefined);
     listAllCoins()
       .then(setCoins)
@@ -71,8 +86,12 @@ export default function AdminCoinsPage() {
   const counts = useMemo(() => {
     const list = coins ?? [];
     const pub = list.filter((c) => c.published).length;
-    return { all: list.length, pub, priv: list.length - pub, noimage: list.filter((c) => c.images.length === 0).length, noprice: list.filter((c) => !prices[c.id]).length };
-  }, [coins, prices]);
+    return { all: list.length, pub, priv: list.length - pub, noimage: list.filter((c) => c.images.length === 0).length, noprice: list.filter((c) => !c.sold && !prices[c.id]).length,
+      sale: list.filter((c) => !c.sold).length,
+      sold: list.filter((c) => c.sold).length,
+      hand: list.filter((c) => info.inHand[c.id]).length,
+    };
+  }, [coins, prices, info]);
 
   const rows = useMemo(() => {
     const kw = q.trim().toLowerCase();
@@ -80,11 +99,14 @@ export default function AdminCoinsPage() {
       if (filter === 'pub' && !c.published) return false;
       if (filter === 'priv' && c.published) return false;
       if (filter === 'noimage' && c.images.length > 0) return false;
-      if (filter === 'noprice' && prices[c.id]) return false;
+      if (filter === 'noprice' && (c.sold || prices[c.id])) return false;
+      if (filter === 'sale' && c.sold) return false;
+      if (filter === 'sold' && !c.sold) return false;
+      if (filter === 'hand' && !info.inHand[c.id]) return false;
       if (!kw) return true;
       return [c.name, c.country, c.year, c.managementNo, c.ngcCert].some((v) => v.toLowerCase().includes(kw));
     });
-  }, [coins, filter, q, prices]);
+  }, [coins, filter, q, prices, info]);
 
   async function toggle(c: Coin) {
     const next = !c.published;
@@ -98,6 +120,27 @@ export default function AdminCoinsPage() {
     } catch {
       setCoins((list) => list?.map((x) => (x.id === c.id ? { ...x, published: !next } : x)) ?? null);
       setError('掲載状態を変更できませんでした。');
+    }
+  }
+
+  async function soldToggle(c: Coin, sold: boolean) {
+    setCoins((list) => list?.map((x) => (x.id === c.id ? { ...x, sold } : x)) ?? null);
+    try {
+      await setCoinSold(c.id, sold);
+    } catch {
+      setCoins((list) => list?.map((x) => (x.id === c.id ? { ...x, sold: !sold } : x)) ?? null);
+      setError('状態を変更できませんでした。');
+    }
+  }
+
+  async function handToggle(c: Coin, on: boolean) {
+    const put = (v: boolean) => setInfo((x) => ({ ...x, inHand: { ...x.inHand, [c.id]: v } }));
+    put(on);
+    try {
+      await setInHand(c.id, on);
+    } catch {
+      put(!on);
+      setError('「手元」を変更できませんでした。');
     }
   }
 
@@ -117,6 +160,9 @@ export default function AdminCoinsPage() {
     ['priv', '非公開'],
     ['noimage', '画像なし'],
     ['noprice', '価格未定'],
+    ['sale', '販売中'],
+    ['sold', '売却済み'],
+    ['hand', '手元'],
   ];
 
   return (
@@ -180,6 +226,8 @@ export default function AdminCoinsPage() {
                 <th>管理番号 / NGC</th>
                 <th>カテゴリ</th>
                 <th>価格（価格表示版）</th>
+                <th>状態</th>
+                <th>手元</th>
                 <th>掲載</th>
                 <th>更新日</th>
                 <th>操作</th>
@@ -212,10 +260,44 @@ export default function AdminCoinsPage() {
                   <td className="cell-sub">{c.category || '—'}</td>
                   <td>
                     <PriceCell
-                      id={c.id}
                       value={prices[c.id] ?? 0}
-                      onSaved={(n) => setPrices((p) => ({ ...p, [c.id]: n }))}
+                      save={(n) => setCoinPrice(c.id, n)}
+                      onSaved={(n) => setInfo((x) => ({ ...x, prices: { ...x.prices, [c.id]: n } }))}
                       onError={() => setError(`「${c.name}」の価格を保存できませんでした。`)}
+                    />
+                    {c.sold && (
+                      <div style={{ marginTop: 6 }}>
+                        <span className="cell-sub">成約 </span>
+                        <PriceCell
+                          label="成約価格（円）"
+                          placeholder="成約価格"
+                          value={info.soldPrices[c.id] ?? 0}
+                          save={(n) => setSoldPrice(c.id, n)}
+                          onSaved={(n) => setInfo((x) => ({ ...x, soldPrices: { ...x.soldPrices, [c.id]: n } }))}
+                          onError={() => setError(`「${c.name}」の成約価格を保存できませんでした。`)}
+                        />
+                      </div>
+                    )}
+                  </td>
+                  <td>
+                    <select
+                      className="input"
+                      aria-label={`${c.name}の状態`}
+                      value={c.sold ? 'sold' : 'sale'}
+                      onChange={(e) => soldToggle(c, e.target.value === 'sold')}
+                      style={{ padding: '6px 8px', width: 'auto' }}
+                    >
+                      <option value="sale">販売中</option>
+                      <option value="sold">売却済み</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`${c.name}は手元にある`}
+                      checked={Boolean(info.inHand[c.id])}
+                      onChange={(e) => handToggle(c, e.target.checked)}
+                      style={{ width: 18, height: 18 }}
                     />
                   </td>
                   <td>

@@ -1,5 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
+import { EMPTY_PRICE_INFO, type PriceInfo } from '@/lib/types';
 
 /**
  * 価格（coinPrices コレクション）を読む。
@@ -27,16 +28,19 @@ async function viewerToken(): Promise<string> {
   return token.value;
 }
 
-type FsDoc = { name: string; fields?: { price?: { integerValue?: string; doubleValue?: number } } };
+type FsNum = { integerValue?: string; doubleValue?: number };
+type FsDoc = { name: string; fields?: { price?: FsNum; soldPrice?: FsNum; inHand?: { booleanValue?: boolean } } };
 
-async function loadPrices(): Promise<Record<string, number>> {
+const num = (v?: FsNum) => (v?.integerValue !== undefined ? Number(v.integerValue) : Number(v?.doubleValue ?? 0));
+
+async function loadPrices(): Promise<PriceInfo> {
   if (!apiKey || !projectId || !email || !password) {
     console.error('価格表示版：PRICE_VIEWER_EMAIL / PRICE_VIEWER_PASSWORD が未設定です');
-    return {};
+    return EMPTY_PRICE_INFO;
   }
   try {
     const t = await viewerToken();
-    const out: Record<string, number> = {};
+    const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {} };
     let pageToken = '';
     do {
       const url = new URL(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/coinPrices`);
@@ -47,16 +51,19 @@ async function loadPrices(): Promise<Record<string, number>> {
       if (!res.ok) throw new Error(`coinPrices read failed: ${data?.error?.message ?? res.status}`);
       for (const d of (data.documents ?? []) as FsDoc[]) {
         const id = d.name.split('/').pop() ?? '';
-        const v = d.fields?.price;
-        const n = v?.integerValue !== undefined ? Number(v.integerValue) : Number(v?.doubleValue ?? 0);
-        if (id && Number.isFinite(n) && n > 0) out[id] = n;
+        if (!id) continue;
+        const p = num(d.fields?.price);
+        const s = num(d.fields?.soldPrice);
+        if (Number.isFinite(p) && p > 0) out.prices[id] = p;
+        if (Number.isFinite(s) && s > 0) out.soldPrices[id] = s;
+        if (d.fields?.inHand?.booleanValue === true) out.inHand[id] = true;
       }
       pageToken = data.nextPageToken ?? '';
     } while (pageToken);
     return out;
   } catch (e) {
     console.error(e);
-    return {};
+    return EMPTY_PRICE_INFO;
   }
 }
 

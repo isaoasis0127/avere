@@ -13,6 +13,6 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function PriceCoinPage({ params }: Params) {
-  const prices = await cachedPrices();
-  return <CoinDetailView id={params.id} base="/price" prices={prices} />;
+  const info = await cachedPrices();
+  return <CoinDetailView id={params.id} base="/price" info={info} />;
 }

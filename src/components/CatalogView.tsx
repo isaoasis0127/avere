@@ -6,73 +6,102 @@ import SortSelect from '@/components/SortSelect';
 import { cachedPublishedCoins } from '@/lib/cached';
 import { coverImage, isNewCoin, sortCoins, type SortKey } from '@/lib/coins';
 import { formatYen, gradeLabel } from '@/lib/format';
-import { CATEGORIES, type Coin } from '@/lib/types';
+import { shownPrice } from '@/lib/priceInfo';
+import { CATEGORIES, type Coin, type PriceInfo } from '@/lib/types';
 
 type Sort = SortKey | 'price_desc' | 'price_asc';
 type View = 'card' | 'table';
+type St = 'all' | 'sale' | 'sold';
 const SORTS: Sort[] = ['new', 'old', 'name'];
 const PRICE_SORTS: Sort[] = [...SORTS, 'price_desc', 'price_asc'];
 
-type Q = { cat: string; sort: Sort; view: View };
+type Q = { cat: string; sort: Sort; view: View; st: St; hand: boolean };
 
-function href(base: string, { cat, sort, view }: Q) {
+function href(base: string, { cat, sort, view, st, hand }: Q) {
   const q = new URLSearchParams();
   if (cat) q.set('cat', cat);
   if (sort !== 'new') q.set('sort', sort);
   if (view !== 'card') q.set('view', view);
+  if (st !== 'all') q.set('st', st);
+  if (hand) q.set('hand', '1');
   const s = q.toString();
   return s ? `${base || '/'}?${s}` : base || '/';
 }
 
 type Props = {
-  searchParams: { sort?: string; cat?: string; view?: string };
+  searchParams: { sort?: string; cat?: string; view?: string; st?: string; hand?: string };
   /** '' = 公開カタログ、'/price' = 価格表示版 */
   base?: string;
-  /** 価格表示版のときだけ渡す（コイン ID → 円） */
-  prices?: Record<string, number>;
+  /** 価格表示版のときだけ渡す（価格・成約価格・手元） */
+  info?: PriceInfo;
 };
 
-function summarize(list: Coin[], prices: Record<string, number>) {
-  const priced = list.filter((c) => prices[c.id] > 0);
-  const total = priced.reduce((a, c) => a + prices[c.id], 0);
-  return { count: list.length, priced: priced.length, total, avg: priced.length ? Math.round(total / priced.length) : 0 };
+function summarize(list: Coin[], info: PriceInfo) {
+  const sale = list.filter((c) => !c.sold);
+  const sold = list.filter((c) => c.sold);
+  const priced = sale.filter((c) => info.prices[c.id] > 0);
+  const total = priced.reduce((a, c) => a + info.prices[c.id], 0);
+  return {
+    count: list.length,
+    sale: sale.length,
+    priced: priced.length,
+    total,
+    avg: priced.length ? Math.round(total / priced.length) : 0,
+    sold: sold.length,
+    soldTotal: sold.reduce((a, c) => a + shownPrice(c, info), 0),
+    hand: list.filter((c) => info.inHand[c.id]).length,
+  };
 }
 
 /** カタログ一覧（公開版と価格表示版で共用） */
-export default async function CatalogView({ searchParams, base = '', prices }: Props) {
-  const sorts = prices ? PRICE_SORTS : SORTS;
+export default async function CatalogView({ searchParams, base = '', info }: Props) {
+  const sorts = info ? PRICE_SORTS : SORTS;
   const sort: Sort = sorts.includes(searchParams.sort as Sort) ? (searchParams.sort as Sort) : 'new';
-  const view: View = prices && searchParams.view === 'table' ? 'table' : 'card';
-  const all = await cachedPublishedCoins();
+  const view: View = info && searchParams.view === 'table' ? 'table' : 'card';
+  const st: St = info && (searchParams.st === 'sale' || searchParams.st === 'sold') ? searchParams.st : 'all';
+  const hand = Boolean(info) && searchParams.hand === '1';
+  const published = await cachedPublishedCoins();
+  // 売却済みは公開カタログには出さない
+  const all = info ? published : published.filter((c) => !c.sold);
+  const pool = all.filter(
+    (c) => (st === 'sale' ? !c.sold : st === 'sold' ? c.sold : true) && (!hand || info?.inHand[c.id]),
+  );
   const now = Date.now();
 
   const filters = [
-    { key: 'new', label: '新着', count: all.filter((c) => isNewCoin(c, now)).length },
-    ...CATEGORIES.map((c) => ({ key: c, label: c, count: all.filter((x) => x.category === c).length })),
+    { key: 'new', label: '新着', count: pool.filter((c) => isNewCoin(c, now)).length },
+    ...CATEGORIES.map((c) => ({ key: c, label: c, count: pool.filter((x) => x.category === c).length })),
   ].filter((f) => f.count > 0 || f.key === searchParams.cat);
 
   const cat = filters.some((f) => f.key === searchParams.cat) ? (searchParams.cat as string) : '';
-  const filtered = cat === 'new' ? all.filter((c) => isNewCoin(c, now)) : cat ? all.filter((c) => c.category === cat) : all;
-  const p = prices ?? {};
-  const shown =
+  const filtered = cat === 'new' ? pool.filter((c) => isNewCoin(c, now)) : cat ? pool.filter((c) => c.category === cat) : pool;
+  const pi = info ?? { prices: {}, soldPrices: {}, inHand: {} };
+  const sorted =
     sort === 'price_desc' || sort === 'price_asc'
       ? // 価格順。価格未定は最後
         [...filtered].sort((a, b) => {
-          const x = p[a.id] ?? 0;
-          const y = p[b.id] ?? 0;
+          const x = shownPrice(a, pi);
+          const y = shownPrice(b, pi);
           if (!x !== !y) return x ? -1 : 1;
           return sort === 'price_desc' ? y - x : x - y;
         })
       : sortCoins(filtered, sort);
-  const q: Q = { cat, sort, view };
+  // 売却済みは最後にまとめる
+  const shown = info ? [...sorted.filter((c) => !c.sold), ...sorted.filter((c) => c.sold)] : sorted;
+  const q: Q = { cat, sort, view, st, hand };
 
-  const sum = prices ? summarize(shown, p) : null;
-  const byCat = prices
+  const sum = info ? summarize(shown, info) : null;
+  const byCat = info
     ? [...CATEGORIES, '']
-        .map((k) => ({ key: k, label: k || '未分類', ...summarize(all.filter((c) => c.category === k), p) }))
+        .map((k) => ({ key: k, label: k || '未分類', ...summarize(pool.filter((c) => c.category === k), info) }))
         .filter((r) => r.count > 0)
     : [];
-  const sumAll = prices ? summarize(all, p) : null;
+  const sumAll = info ? summarize(pool, info) : null;
+  const stLinks: [St, string, number][] = [
+    ['all', 'すべて', all.length],
+    ['sale', '販売中', all.filter((c) => !c.sold).length],
+    ['sold', '売却済み', all.filter((c) => c.sold).length],
+  ];
 
   return (
     <div className="cat">
@@ -81,13 +110,34 @@ export default async function CatalogView({ searchParams, base = '', prices }: P
         <h1 className="cat-title">{cat ? (cat === 'new' ? '新着' : cat) : 'カタログ'}</h1>
 
         <div className="cat-layout">
-          <aside className="cat-side" aria-label="カテゴリで絞り込み">
+          <aside className="cat-side" aria-label="絞り込み">
+            {info && (
+              <>
+                <div className="cat-side-head">STATUS</div>
+                <ul className="cat-filter cat-filter-st">
+                  {stLinks.map(([k, label, n]) => (
+                    <li key={k}>
+                      <Link href={href(base, { ...q, st: k })} aria-current={st === k ? 'true' : undefined}>
+                        <span className="cat-check" aria-hidden="true" />
+                        {label} <span className="cat-count">({n})</span>
+                      </Link>
+                    </li>
+                  ))}
+                  <li>
+                    <Link href={href(base, { ...q, hand: !hand })} aria-current={hand ? 'true' : undefined}>
+                      <span className="cat-check" aria-hidden="true" />
+                      手元にあるコインのみ <span className="cat-count">({all.filter((c) => info.inHand[c.id]).length})</span>
+                    </Link>
+                  </li>
+                </ul>
+              </>
+            )}
             <div className="cat-side-head">CATEGORY</div>
             <ul className="cat-filter">
               <li>
                 <Link href={href(base, { ...q, cat: '' })} aria-current={!cat ? 'true' : undefined}>
                   <span className="cat-check" aria-hidden="true" />
-                  すべて <span className="cat-count">({all.length})</span>
+                  すべて <span className="cat-count">({pool.length})</span>
                 </Link>
               </li>
               {filters.map((f) => (
@@ -103,22 +153,32 @@ export default async function CatalogView({ searchParams, base = '', prices }: P
 
           <section className="cat-main" aria-label="コイン一覧">
             {sum && (
-              <dl className="cat-sum" aria-label={cat ? `${cat === 'new' ? '新着' : cat}の集計` : '集計'}>
+              <dl className="cat-sum" aria-label="集計">
                 <div>
-                  <dt>掲載点数</dt>
-                  <dd>{sum.count} 点</dd>
+                  <dt>販売中</dt>
+                  <dd>{sum.sale} 点</dd>
                 </div>
                 <div>
-                  <dt>販売価格の合計</dt>
+                  <dt>販売価格の合計（販売中）</dt>
                   <dd className="cat-sum-main">{formatYen(sum.total)}</dd>
                 </div>
                 <div>
-                  <dt>平均価格</dt>
+                  <dt>平均価格（販売中）</dt>
                   <dd>{sum.avg ? formatYen(sum.avg) : '—'}</dd>
                 </div>
+                <div className="is-sold">
+                  <dt>売却済み</dt>
+                  <dd>{sum.sold} 点</dd>
+                </div>
+                <div className="is-sold">
+                  <dt>成約価格の合計</dt>
+                  <dd>{formatYen(sum.soldTotal)}</dd>
+                </div>
                 <div>
-                  <dt>価格未定</dt>
-                  <dd>{sum.count - sum.priced} 点</dd>
+                  <dt>手元にある／価格未定</dt>
+                  <dd>
+                    {sum.hand} 点／{sum.sale - sum.priced} 点
+                  </dd>
                 </div>
               </dl>
             )}
@@ -126,7 +186,7 @@ export default async function CatalogView({ searchParams, base = '', prices }: P
             <div className="cat-toolbar">
               <span>{shown.length} 点のコイン</span>
               <div className="cat-toolbar-right">
-                {prices && (
+                {info && (
                   <div className="cat-view" role="group" aria-label="表示の切り替え">
                     <Link href={href(base, { ...q, view: 'card' })} aria-current={view === 'card' ? 'true' : undefined}>
                       カード
@@ -136,13 +196,13 @@ export default async function CatalogView({ searchParams, base = '', prices }: P
                     </Link>
                   </div>
                 )}
-                <SortSelect value={sort} cat={cat} base={base} view={view} withPrice={Boolean(prices)} />
+                <SortSelect value={sort} cat={cat} base={base} view={view} st={st} hand={hand} withPrice={Boolean(info)} />
               </div>
             </div>
 
             {shown.length === 0 ? (
               <p className="cat-empty">該当するコインはまだ掲載されていません。</p>
-            ) : view === 'table' ? (
+            ) : view === 'table' && info ? (
               <div className="cat-table-wrap">
                 <table className="cat-table">
                   <thead>
@@ -150,18 +210,20 @@ export default async function CatalogView({ searchParams, base = '', prices }: P
                       <th scope="col" className="num">No.</th>
                       <th scope="col">画像</th>
                       <th scope="col">コイン</th>
+                      <th scope="col" className="sp-hide">状態</th>
                       <th scope="col" className="sp-hide">カテゴリ</th>
                       <th scope="col" className="sp-hide">素材</th>
                       <th scope="col" className="sp-hide">NGC 鑑定番号</th>
-                      <th scope="col" className="num">販売価格（税込）</th>
+                      <th scope="col" className="num">価格（税込）</th>
                     </tr>
                   </thead>
                   <tbody>
                     {shown.map((c, i) => {
                       const grade = gradeLabel(c.gradingCompany, c.grade);
                       const img = coverImage(c);
+                      const yen = shownPrice(c, info);
                       return (
-                        <tr key={c.id}>
+                        <tr key={c.id} className={c.sold ? 'is-sold' : undefined}>
                           <td className="num muted">{i + 1}</td>
                           <td>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -172,11 +234,25 @@ export default async function CatalogView({ searchParams, base = '', prices }: P
                               {c.name}
                             </Link>
                             {grade && <div className="muted">{grade}</div>}
+                            <div className="cat-flags">
+                              {c.sold && <span className="cat-flag cat-flag-sold">売却済み</span>}
+                              {info.inHand[c.id] && <span className="cat-flag cat-flag-hand">手元</span>}
+                            </div>
                           </td>
+                          <td className="muted sp-hide">{c.sold ? '売却済み' : '販売中'}</td>
                           <td className="muted sp-hide">{c.category || '—'}</td>
                           <td className="muted sp-hide">{c.material || '—'}</td>
                           <td className="muted sp-hide">{c.ngcCert || '—'}</td>
-                          <td className="num">{p[c.id] ? formatYen(p[c.id]) : <span className="cat-price-none">価格未定</span>}</td>
+                          <td className="num">
+                            {yen ? (
+                              <>
+                                {c.sold && <span className="cat-price-label">成約 </span>}
+                                {formatYen(yen)}
+                              </>
+                            ) : (
+                              <span className="cat-price-none">{c.sold ? '成約価格未入力' : '価格未定'}</span>
+                            )}
+                          </td>
                         </tr>
                       );
                     })}
@@ -184,58 +260,76 @@ export default async function CatalogView({ searchParams, base = '', prices }: P
                   <tfoot>
                     <tr>
                       <th scope="row" colSpan={3}>
-                        合計（{sum!.priced} 点{sum!.count > sum!.priced ? `・価格未定 ${sum!.count - sum!.priced} 点を除く` : ''}）
+                        販売中の合計（{sum!.priced} 点{sum!.sale > sum!.priced ? `・価格未定 ${sum!.sale - sum!.priced} 点を除く` : ''}）
                       </th>
+                      <td className="sp-hide" />
                       <td className="sp-hide" />
                       <td className="sp-hide" />
                       <td className="sp-hide" />
                       <td className="num">{formatYen(sum!.total)}</td>
                     </tr>
+                    {sum!.sold > 0 && (
+                      <tr className="is-sold">
+                        <th scope="row" colSpan={3}>
+                          売却済み・成約価格の合計（{sum!.sold} 点）
+                        </th>
+                        <td className="sp-hide" />
+                        <td className="sp-hide" />
+                        <td className="sp-hide" />
+                        <td className="sp-hide" />
+                        <td className="num">{formatYen(sum!.soldTotal)}</td>
+                      </tr>
+                    )}
                   </tfoot>
                 </table>
               </div>
             ) : (
               <div className="cat-grid">
                 {shown.map((c, i) => (
-                  <CoinCard key={c.id} coin={c} eager={i < 8} base={base} price={prices ? (p[c.id] ?? 0) : undefined} />
+                  <CoinCard
+                    key={c.id}
+                    coin={c}
+                    eager={i < 8}
+                    base={base}
+                    price={info ? shownPrice(c, info) : undefined}
+                    inHand={info ? Boolean(info.inHand[c.id]) : undefined}
+                  />
                 ))}
               </div>
             )}
 
             {view === 'table' && byCat.length > 0 && sumAll && (
               <section className="cat-bycat" aria-label="カテゴリ別の集計">
-                <h2>カテゴリ別の集計（全体）</h2>
+                <h2>カテゴリ別の集計{st !== 'all' || hand ? '（絞り込み中）' : '（全体）'}</h2>
                 <div className="cat-table-wrap">
                   <table className="cat-table">
                     <thead>
                       <tr>
                         <th scope="col">カテゴリ</th>
-                        <th scope="col" className="num">点数</th>
-                        <th scope="col" className="num sp-hide">価格未定</th>
-                        <th scope="col" className="num sp-hide">平均価格</th>
+                        <th scope="col" className="num">販売中</th>
                         <th scope="col" className="num">販売価格の合計</th>
+                        <th scope="col" className="num sp-hide">売却済み</th>
+                        <th scope="col" className="num sp-hide">成約価格の合計</th>
                       </tr>
                     </thead>
                     <tbody>
                       {byCat.map((r) => (
                         <tr key={r.label}>
-                          <td>
-                            {r.key ? <Link href={href(base, { ...q, cat: r.key })}>{r.label}</Link> : r.label}
-                          </td>
-                          <td className="num">{r.count}</td>
-                          <td className="num muted sp-hide">{r.count - r.priced || '—'}</td>
-                          <td className="num sp-hide">{r.avg ? formatYen(r.avg) : '—'}</td>
+                          <td>{r.key ? <Link href={href(base, { ...q, cat: r.key })}>{r.label}</Link> : r.label}</td>
+                          <td className="num">{r.sale}</td>
                           <td className="num">{formatYen(r.total)}</td>
+                          <td className="num muted sp-hide">{r.sold || '—'}</td>
+                          <td className="num muted sp-hide">{r.sold ? formatYen(r.soldTotal) : '—'}</td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot>
                       <tr>
                         <th scope="row">合計</th>
-                        <td className="num">{sumAll.count}</td>
-                        <td className="num muted sp-hide">{sumAll.count - sumAll.priced || '—'}</td>
-                        <td className="num sp-hide">{sumAll.avg ? formatYen(sumAll.avg) : '—'}</td>
+                        <td className="num">{sumAll.sale}</td>
                         <td className="num">{formatYen(sumAll.total)}</td>
+                        <td className="num muted sp-hide">{sumAll.sold || '—'}</td>
+                        <td className="num muted sp-hide">{sumAll.sold ? formatYen(sumAll.soldTotal) : '—'}</td>
                       </tr>
                     </tfoot>
                   </table>

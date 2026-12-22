@@ -12,7 +12,7 @@ service cloud.firestore {
     // 価格表示版のサーバーが使う閲覧専用アカウント（UID は scripts/setup-price.ps1 が書き込む）
     function isPriceViewer() {
       return request.auth != null
-        && request.auth.uid in ['QdswueGZHVQMwNg3jX0FRod96ks2' /*PRICE_VIEWER_UIDS*/];
+        && request.auth.uid in [/*PRICE_VIEWER_UIDS*/];
     }
 
     function str(v, min, max) {
@@ -27,7 +27,8 @@ service cloud.firestore {
         && (d.published == false || d.images.size() >= 1)
         && d.intro is map
         && d.published is bool
-        && d.isSample is bool;
+        && d.isSample is bool
+        && (!('sold' in d) || d.sold is bool);
     }
 
     // 管理者リスト：本人が自分のドキュメントを読めるだけ。追加・削除は Firebase コンソールから
@@ -48,13 +49,14 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // 価格：管理者と価格閲覧用アカウントだけが読める（公開ページからは読めない）
+    // 価格・成約価格・手元：管理者と価格閲覧用アカウントだけが読める（公開ページからは読めない）
     match /coinPrices/{coinId} {
       allow read: if isAdmin() || isPriceViewer();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['price', 'updatedAt'])
-        && request.resource.data.price is number
-        && request.resource.data.price > 0;
+        && request.resource.data.keys().hasOnly(['price', 'soldPrice', 'inHand', 'updatedAt'])
+        && (!('price' in request.resource.data) || (request.resource.data.price is number && request.resource.data.price >= 0))
+        && (!('soldPrice' in request.resource.data) || (request.resource.data.soldPrice is number && request.resource.data.soldPrice >= 0))
+        && (!('inHand' in request.resource.data) || request.resource.data.inHand is bool);
       allow delete: if isAdmin();
     }
 

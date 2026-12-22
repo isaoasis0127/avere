@@ -6,21 +6,22 @@ import CoinGallery from '@/components/CoinGallery';
 import CoinCard from '@/components/CoinCard';
 import { cachedPublishedCoin, cachedPublishedCoins } from '@/lib/cached';
 import { formatYen, gradeLabel, ngcLookupUrl, originLabel } from '@/lib/format';
-import { INTRO_SECTIONS } from '@/lib/types';
+import { INTRO_SECTIONS, type PriceInfo } from '@/lib/types';
+import { shownPrice } from '@/lib/priceInfo';
 
 type Props = {
   id: string;
   /** '' = 公開カタログ、'/price' = 価格表示版 */
   base?: string;
-  /** 価格表示版のときだけ渡す（コイン ID → 円） */
-  prices?: Record<string, number>;
+  /** 価格表示版のときだけ渡す（価格・成約価格・手元） */
+  info?: PriceInfo;
 };
 
 /** コイン詳細（公開版と価格表示版で共用） */
-export default async function CoinDetailView({ id, base = '', prices }: Props) {
-
+export default async function CoinDetailView({ id, base = '', info }: Props) {
   const coin = await cachedPublishedCoin(id);
-  if (!coin) notFound();
+  // 売却済みは公開カタログでは表示しない
+  if (!coin || (!info && coin.sold)) notFound();
 
   const grade = gradeLabel(coin.gradingCompany, coin.grade);
   const specs = (
@@ -39,7 +40,7 @@ export default async function CoinDetailView({ id, base = '', prices }: Props) {
 
   const all = await cachedPublishedCoins();
   const related = all
-    .filter((c) => c.id !== coin.id && (coin.category ? c.category === coin.category : true))
+    .filter((c) => c.id !== coin.id && !c.sold && (coin.category ? c.category === coin.category : true))
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, 4);
 
@@ -77,15 +78,22 @@ export default async function CoinDetailView({ id, base = '', prices }: Props) {
                 ))}
               </ul>
             )}
-            {prices && (
-              <div className="cat-price">
-                {prices[coin.id] ? (
+            {info && (
+              <div className={coin.sold ? 'cat-price is-sold' : 'cat-price'}>
+                {(coin.sold || info.inHand[coin.id]) && (
+                  <div className="cat-flags">
+                    {coin.sold && <span className="cat-flag cat-flag-sold">売却済み</span>}
+                    {info.inHand[coin.id] && <span className="cat-flag cat-flag-hand">手元にあります</span>}
+                  </div>
+                )}
+                {shownPrice(coin, info) ? (
                   <>
-                    {formatYen(prices[coin.id])}
+                    {coin.sold && <span className="cat-price-label">成約価格 </span>}
+                    {formatYen(shownPrice(coin, info))}
                     <span className="cat-price-note">（税込）</span>
                   </>
                 ) : (
-                  <span className="cat-price-none">価格未定</span>
+                  <span className="cat-price-none">{coin.sold ? '成約価格未入力' : '価格未定'}</span>
                 )}
               </div>
             )}
@@ -133,7 +141,13 @@ export default async function CoinDetailView({ id, base = '', prices }: Props) {
             <h2>関連するコイン</h2>
             <div className="cat-grid">
               {related.map((c) => (
-                <CoinCard key={c.id} coin={c} base={base} price={prices ? (prices[c.id] ?? 0) : undefined} />
+                <CoinCard
+                  key={c.id}
+                  coin={c}
+                  base={base}
+                  price={info ? shownPrice(c, info) : undefined}
+                  inHand={info ? Boolean(info.inHand[c.id]) : undefined}
+                />
               ))}
             </div>
           </section>

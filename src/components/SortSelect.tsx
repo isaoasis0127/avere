@@ -2,9 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 
-type Props = { value: string; cat?: string; base?: string; view?: string; withPrice?: boolean };
+type Props = { value: string; cat?: string; base?: string; view?: string; st?: string; hand?: boolean; withPrice?: boolean };
 
-export default function SortSelect({ value, cat, base = '', view = 'card', withPrice }: Props) {
+export default function SortSelect({ value, cat, base = '', view = 'card', st = 'all', hand, withPrice }: Props) {
   const router = useRouter();
   return (
     <label className="cat-select">
@@ -16,6 +16,8 @@ export default function SortSelect({ value, cat, base = '', view = 'card', withP
           if (cat) q.set('cat', cat);
           if (e.target.value !== 'new') q.set('sort', e.target.value);
           if (view !== 'card') q.set('view', view);
+          if (st !== 'all') q.set('st', st);
+          if (hand) q.set('hand', '1');
           const qs = q.toString();
           const top = base || '/';
           router.push(qs ? `${top}?${qs}` : top, { scroll: false });

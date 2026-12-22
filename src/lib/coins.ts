@@ -41,6 +41,7 @@ export function toCoin(id: string, x: DocumentData): Coin {
     images,
     intro: { ...EMPTY_INTRO, ...intro },
     isSample: x.isSample === true,
+    sold: x.sold === true,
     published: x.published === true,
     createdAt: millis(x.createdAt),
     updatedAt: millis(x.updatedAt),

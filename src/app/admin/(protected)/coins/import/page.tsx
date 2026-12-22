@@ -125,6 +125,7 @@ export default function ImportFromPricingPage() {
           images,
           intro: { overview: '', history: '', design: '', appeal: '' },
           isSample: false,
+          sold: false,
           published: publish && images.length > 0,
         });
         await saveReviewNotes(

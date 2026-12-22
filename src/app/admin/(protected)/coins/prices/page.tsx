@@ -2,16 +2,20 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { listAllCoins, listCoinPrices, setCoinPrice } from '@/lib/admin';
+import { listAllCoins, listPriceInfo, setCoinPrice, setInHand } from '@/lib/admin';
 import { formatYen, normalizeNgcCert } from '@/lib/format';
 import type { Coin } from '@/lib/types';
 
-type Row = { line: number; cert: string; price: number; coin?: Coin; note: string };
+type Row = { line: number; cert: string; price: number; hand?: boolean; coin?: Coin; note: string };
+
+/** 3列目（手元）の印。●・○・1・あり など */
+const HAND_MARK = /^(●|○|〇|◯|✓|✔|1|有|あり|手元|yes|true)$/i;
 
 /** 「NGC 鑑定番号 ⇥ 価格」を貼り付けて、価格表示版の価格をまとめて登録する */
 export default function BulkPricePage() {
   const [coins, setCoins] = useState<Coin[] | null>(null);
   const [prices, setPrices] = useState<Record<string, number>>({});
+  const [hands, setHands] = useState<Record<string, boolean>>({});
   const [text, setText] = useState('');
   const [unit, setUnit] = useState<'yen' | 'man'>('yen');
   const [running, setRunning] = useState(false);
@@ -21,10 +25,11 @@ export default function BulkPricePage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([listAllCoins(), listCoinPrices()])
-      .then(([c, p]) => {
+    Promise.all([listAllCoins(), listPriceInfo()])
+      .then(([c, info]) => {
         setCoins(c);
-        setPrices(p);
+        setPrices(info.prices);
+        setHands(info.inHand);
       })
       .catch(() => setError('コインを読み込めませんでした。'));
   }, []);
@@ -40,10 +45,13 @@ export default function BulkPricePage() {
       const n = Number((cells[1] ?? '').replace(/[^\d.]/g, ''));
       const price = Number.isFinite(n) && n > 0 ? Math.round(unit === 'man' ? n * 10000 : n) : 0;
       const coin = byCert.get(cert);
+      // 3列目があれば「手元」として読む（空欄 = 手元にない）。2列だけなら手元は変更しない
+      const hand = cells.length >= 3 ? HAND_MARK.test(cells[2]) : undefined;
       out.push({
         line: i + 1,
         cert,
         price,
+        hand,
         coin,
         note: !coin ? 'カタログに登録されていません' : !price ? '価格が読み取れません' : '',
       });
@@ -52,7 +60,9 @@ export default function BulkPricePage() {
   }, [text, unit, coins]);
 
   const ok = rows.filter((r) => r.coin && r.price);
-  const changed = ok.filter((r) => prices[r.coin!.id] !== r.price);
+  const changed = ok.filter(
+    (r) => prices[r.coin!.id] !== r.price || (r.hand !== undefined && Boolean(hands[r.coin!.id]) !== r.hand),
+  );
 
   async function run() {
     if (changed.length === 0) return;
@@ -63,8 +73,15 @@ export default function BulkPricePage() {
     setFailed([]);
     for (const r of changed) {
       try {
-        await setCoinPrice(r.coin!.id, r.price);
-        setPrices((p) => ({ ...p, [r.coin!.id]: r.price }));
+        const id = r.coin!.id;
+        if (prices[id] !== r.price) {
+          await setCoinPrice(id, r.price);
+          setPrices((p) => ({ ...p, [id]: r.price }));
+        }
+        if (r.hand !== undefined && Boolean(hands[id]) !== r.hand) {
+          await setInHand(id, r.hand);
+          setHands((h) => ({ ...h, [id]: r.hand! }));
+        }
       } catch {
         setFailed((f) => [...f, r.cert]);
       }
@@ -85,7 +102,7 @@ export default function BulkPricePage() {
         <h1 className="mincho">価格の一括登録</h1>
       </div>
       <p className="admin-sub">
-        「NGC 鑑定番号 ⇥ 価格」を Excel から貼り付けると、価格表示版（/price）の価格をまとめて登録します。公開カタログには表示されません。
+        「NGC 鑑定番号 ⇥ 価格 ⇥ 手元」を Excel から貼り付けると、価格表示版（/price）の価格と「手元」をまとめて登録します。3列目（手元）は ● などの印があれば手元あり、空欄なら手元なしです。3列目を付けなければ手元は変更しません。公開カタログには表示されません。
       </p>
       {error && (
         <p className="form-error" role="alert" style={{ marginTop: 16 }}>
@@ -114,7 +131,7 @@ export default function BulkPricePage() {
               rows={12}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={'4680477-003\t1050000\n4538420-008\t900000'}
+              placeholder={'4680477-003\t1050000\t●\n4538420-008\t900000\t'}
               style={{ fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 14 }}
               disabled={running || coins === null}
             />
@@ -156,13 +173,16 @@ export default function BulkPricePage() {
                 <th>コイン</th>
                 <th>現在の価格</th>
                 <th>新しい価格</th>
+                <th>手元</th>
                 <th>状態</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r) => {
                 const cur = r.coin ? prices[r.coin.id] ?? 0 : 0;
-                const status = r.note ? 'エラー' : cur === r.price ? '変更なし' : '登録';
+                const curHand = r.coin ? Boolean(hands[r.coin.id]) : false;
+                const same = cur === r.price && (r.hand === undefined || curHand === r.hand);
+                const status = r.note ? 'エラー' : same ? '変更なし' : '登録';
                 return (
                   <tr key={r.line}>
                     <td className="cell-sub">{r.line}</td>
@@ -170,6 +190,7 @@ export default function BulkPricePage() {
                     <td>{r.coin ? r.coin.name : '—'}</td>
                     <td className="cell-sub">{cur ? formatYen(cur) : '未定'}</td>
                     <td>{r.price ? formatYen(r.price) : '—'}</td>
+                    <td className="cell-sub">{r.hand === undefined ? (curHand ? '●（変更なし）' : '—') : r.hand ? '●' : 'なし'}</td>
                     <td>
                       <span className={`chip ${status === '登録' ? 'chip-完了' : status === '変更なし' ? 'chip-対応中' : 'chip-未対応'}`}>{status}</span>
                       {r.note && <div className="cell-sub">{r.note}</div>}

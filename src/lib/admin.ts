@@ -16,7 +16,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { toCoin } from './coins';
-import type { AiDraft, Coin, CoinFields, CoinImage, CoinIntro, Inquiry, InquiryStatus, LabelRead } from './types';
+import type { AiDraft, Coin, CoinFields, CoinImage, CoinIntro, Inquiry, InquiryStatus, LabelRead, PriceInfo } from './types';
 
 // ---------- 権限 ----------
 
@@ -69,27 +69,49 @@ export async function deleteCoin(coin: Coin) {
   await Promise.all(coin.images.map((i) => removeImage(i.path)));
 }
 
-// ---------- 価格（価格表示版 /price だけに表示。公開ページからは読めない） ----------
+// ---------- 価格・成約価格・手元（価格表示版 /price と管理画面だけ。公開ページからは読めない） ----------
 
 export async function getCoinPrice(id: string): Promise<number> {
   const d = await getDoc(doc(db(), 'coinPrices', id));
   return d.exists() ? Number(d.data().price ?? 0) : 0;
 }
 
-export async function listCoinPrices(): Promise<Record<string, number>> {
+export async function listPriceInfo(): Promise<PriceInfo> {
   const snap = await getDocs(collection(db(), 'coinPrices'));
-  const out: Record<string, number> = {};
+  const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {} };
   snap.docs.forEach((d) => {
-    const n = Number(d.data().price ?? 0);
-    if (n > 0) out[d.id] = n;
+    const x = d.data();
+    const p = Number(x.price ?? 0);
+    const s = Number(x.soldPrice ?? 0);
+    if (p > 0) out.prices[d.id] = p;
+    if (s > 0) out.soldPrices[d.id] = s;
+    if (x.inHand === true) out.inHand[d.id] = true;
   });
   return out;
 }
 
+/** 既存の値を残したまま一部だけ更新する */
+async function mergeInternal(id: string, data: { price?: number; soldPrice?: number; inHand?: boolean }) {
+  await setDoc(doc(db(), 'coinPrices', id), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+}
+
 /** 0 を渡すと価格未定にする */
 export async function setCoinPrice(id: string, price: number) {
-  if (price > 0) await setDoc(doc(db(), 'coinPrices', id), { price, updatedAt: serverTimestamp() });
-  else await deleteDoc(doc(db(), 'coinPrices', id));
+  await mergeInternal(id, { price: Math.max(0, price) });
+}
+
+/** 0 を渡すと成約価格なしにする */
+export async function setSoldPrice(id: string, soldPrice: number) {
+  await mergeInternal(id, { soldPrice: Math.max(0, soldPrice) });
+}
+
+export async function setInHand(id: string, inHand: boolean) {
+  await mergeInternal(id, { inHand });
+}
+
+/** 売却済み／販売中の切り替え（公開カタログの表示に影響） */
+export async function setCoinSold(id: string, sold: boolean) {
+  await updateCoin(id, { sold });
 }
 
 // ---------- 管理者専用メモ（要確認事項） ----------
@@ -249,6 +271,7 @@ export async function createDraftFromRow(row: BulkRow): Promise<string> {
     images: [],
     intro: { overview: '', history: '', design: '', appeal: '' },
     isSample: false,
+    sold: false,
     published: false,
   });
   return id;
