@@ -81,4 +81,16 @@ async function loadPrices(): Promise<PriceInfo> {
 }
 
 /** 管理画面で価格を変えてから価格表示版に反映されるまで最大60秒 */
-export const cachedPrices = unstable_cache(loadPrices, ['coin-prices'], { revalidate: 60 });
+const cachedRaw = unstable_cache(loadPrices, ['coin-prices-v3'], { revalidate: 60 });
+
+/** 以前の形式で残ったキャッシュでも落ちないよう、項目をそろえて返す */
+export async function cachedPrices(): Promise<PriceInfo> {
+  const x = (await cachedRaw()) as Partial<PriceInfo> | undefined;
+  return {
+    prices: x?.prices ?? {},
+    soldPrices: x?.soldPrices ?? {},
+    inHand: x?.inHand ?? {},
+    memos: x?.memos ?? {},
+    costs: x?.costs ?? {},
+  };
+}
