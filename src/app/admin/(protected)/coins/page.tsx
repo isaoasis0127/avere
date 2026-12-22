@@ -226,10 +226,6 @@ export default function AdminCoinsPage() {
 
   async function toggle(c: Coin) {
     const next = !c.published;
-    if (next && c.images.length === 0) {
-      setError(`「${c.name}」は画像がないため公開できません。編集画面で画像を追加してください。`);
-      return;
-    }
     setCoins((list) => list?.map((x) => (x.id === c.id ? { ...x, published: next } : x)) ?? null);
     try {
       await setCoinPublished(c.id, next);

@@ -95,7 +95,7 @@ export default function ImportFromPricingPage() {
   async function run() {
     if (targets.length === 0) return;
     const msg = publish
-      ? `${targets.length} 枚を登録します。画像のある ${withImg} 枚はそのまま公開し、画像のない ${targets.length - withImg} 枚は非公開の下書きにします。よろしいですか？`
+      ? `${targets.length} 枚を登録して公開します（画像なし ${targets.length - withImg} 枚は「NO IMAGE」で表示）。よろしいですか？`
       : `${targets.length} 枚を非公開の下書きとして登録します。よろしいですか？`;
     if (!window.confirm(msg)) return;
     setRunning(true);
@@ -126,7 +126,7 @@ export default function ImportFromPricingPage() {
           intro: { overview: '', history: '', design: '', appeal: '' },
           isSample: false,
           sold: false,
-          published: publish && images.length > 0,
+          published: publish,
         });
         await saveReviewNotes(
           id,
@@ -196,7 +196,7 @@ export default function ImportFromPricingPage() {
             <legend>2. 登録</legend>
             <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
               <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} disabled={running} />
-              画像のあるコインはすぐ公開する
+              登録したらすぐ公開する（画像なしは「NO IMAGE」で表示）
             </label>
             <div className="cell-sub">
               登録対象 {targets.length} 枚（画像あり {withImg} 枚・なし {targets.length - withImg} 枚）

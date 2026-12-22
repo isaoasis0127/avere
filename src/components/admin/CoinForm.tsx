@@ -314,7 +314,6 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
     const price = Number(f.price.replace(/[^\d]/g, ''));
     if (!f.name.trim()) return setError('名称を入力してください。');
     if (f.price.trim() && (!Number.isFinite(price) || price <= 0)) return setError('価格は数字で入力してください（空欄なら価格未定）。');
-    if (f.published && images.length === 0) return setError('公開するには画像を1枚以上登録してください（非公開なら画像なしで保存できます）。');
     const cert = f.ngcCert.trim() ? normalizeNgcCert(f.ngcCert) : '';
     if (f.ngcCert.trim() && !cert) return setError('NGC 鑑定番号は「1234567-123」の形で入力してください。');
     if (uploading > 0) return setError('画像のアップロードが終わるまでお待ちください。');
