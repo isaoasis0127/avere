@@ -19,6 +19,14 @@ service cloud.firestore {
       return v is string && v.size() >= min && v.size() <= max;
     }
 
+    // 原価（任意）。すべて 0 以上の数値
+    function nonNeg(d, k) {
+      return !(k in d) || (d[k] is number && d[k] >= 0);
+    }
+    function validCost(d) {
+      return nonNeg(d, 'costUsd') && nonNeg(d, 'costJpy') && nonNeg(d, 'shipUsd') && nonNeg(d, 'shipJpy') && nonNeg(d, 'dutyUsd') && nonNeg(d, 'dutyJpy');
+    }
+
     function validCoin(d) {
       return str(d.name, 1, 200)
         && d.price is number && d.price >= 0
@@ -49,15 +57,16 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    // 価格・成約価格・手元・メモ：管理者と価格閲覧用アカウントだけが読める（公開ページからは読めない）
+    // 価格・成約価格・手元・メモ・原価：管理者と価格閲覧用アカウントだけが読める（公開ページからは読めない）
     match /coinPrices/{coinId} {
       allow read: if isAdmin() || isPriceViewer();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['price', 'soldPrice', 'inHand', 'memo', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['price', 'soldPrice', 'inHand', 'memo', 'costUsd', 'costJpy', 'shipUsd', 'shipJpy', 'dutyUsd', 'dutyJpy', 'updatedAt'])
         && (!('price' in request.resource.data) || (request.resource.data.price is number && request.resource.data.price >= 0))
         && (!('soldPrice' in request.resource.data) || (request.resource.data.soldPrice is number && request.resource.data.soldPrice >= 0))
         && (!('inHand' in request.resource.data) || request.resource.data.inHand is bool)
-        && (!('memo' in request.resource.data) || (request.resource.data.memo is string && request.resource.data.memo.size() <= 2000));
+        && (!('memo' in request.resource.data) || (request.resource.data.memo is string && request.resource.data.memo.size() <= 2000))
+        && validCost(request.resource.data);
       allow delete: if isAdmin();
     }
 

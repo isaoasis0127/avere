@@ -7,7 +7,7 @@ import { cachedPublishedCoins } from '@/lib/cached';
 import { coverImage, isNewCoin, sortCoins, type SortKey } from '@/lib/coins';
 import { formatYen, gradeLabel } from '@/lib/format';
 import { shownPrice } from '@/lib/priceInfo';
-import { CATEGORIES, EMPTY_PRICE_INFO, type Coin, type PriceInfo } from '@/lib/types';
+import { CATEGORIES, EMPTY_PRICE_INFO, costTotal, type Coin, type PriceInfo } from '@/lib/types';
 
 type Sort = SortKey | 'price_desc' | 'price_asc';
 type View = 'card' | 'table';
@@ -50,6 +50,8 @@ function summarize(list: Coin[], info: PriceInfo) {
     sold: sold.length,
     soldTotal: sold.reduce((a, c) => a + shownPrice(c, info), 0),
     hand: list.filter((c) => info.inHand[c.id]).length,
+    saleCost: sale.reduce((a, c) => a + costTotal(info.costs[c.id]), 0),
+    soldCost: sold.reduce((a, c) => a + costTotal(info.costs[c.id]), 0),
   };
 }
 
@@ -214,6 +216,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                       <th scope="col" className="sp-hide">カテゴリ</th>
                       <th scope="col" className="sp-hide">素材</th>
                       <th scope="col" className="sp-hide">NGC 鑑定番号</th>
+                      <th scope="col" className="num sp-hide">原価（JPY）</th>
                       <th scope="col" className="num">価格（税込）</th>
                     </tr>
                   </thead>
@@ -244,6 +247,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                           <td className="muted sp-hide">{c.category || '—'}</td>
                           <td className="muted sp-hide">{c.material || '—'}</td>
                           <td className="muted sp-hide">{c.ngcCert || '—'}</td>
+                          <td className="num muted sp-hide">{costTotal(info.costs[c.id]) ? formatYen(costTotal(info.costs[c.id])) : '—'}</td>
                           <td className="num">
                             {yen ? (
                               <>
@@ -267,6 +271,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                       <td className="sp-hide" />
                       <td className="sp-hide" />
                       <td className="sp-hide" />
+                      <td className="num sp-hide">{sum!.saleCost ? formatYen(sum!.saleCost) : '—'}</td>
                       <td className="num">{formatYen(sum!.total)}</td>
                     </tr>
                     {sum!.sold > 0 && (
@@ -278,6 +283,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                         <td className="sp-hide" />
                         <td className="sp-hide" />
                         <td className="sp-hide" />
+                        <td className="num sp-hide">{sum!.soldCost ? formatYen(sum!.soldCost) : '—'}</td>
                         <td className="num">{formatYen(sum!.soldTotal)}</td>
                       </tr>
                     )}

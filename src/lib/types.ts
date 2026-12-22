@@ -74,11 +74,38 @@ export type PriceInfo = {
   inHand: Record<string, boolean>;
   /** メモ（管理画面で入力し、価格表示版に表示） */
   memos: Record<string, string>;
+  /** 原価（管理画面で入力し、価格表示版に表示） */
+  costs: Record<string, CoinCost>;
 };
+
+/** 原価。USD・JPY とも手入力。合計は JPY の3項目の和 */
+export type CoinCost = {
+  /** 仕入原価 */
+  costUsd: number;
+  costJpy: number;
+  /** 輸送費 */
+  shipUsd: number;
+  shipJpy: number;
+  /** 関税 */
+  dutyUsd: number;
+  dutyJpy: number;
+};
+
+export const COST_KEYS = ['costUsd', 'costJpy', 'shipUsd', 'shipJpy', 'dutyUsd', 'dutyJpy'] as const;
+export const EMPTY_COST: CoinCost = { costUsd: 0, costJpy: 0, shipUsd: 0, shipJpy: 0, dutyUsd: 0, dutyJpy: 0 };
+
+/** 原価の合計（JPY）= 仕入原価 + 輸送費 + 関税 */
+export function costTotal(c?: CoinCost): number {
+  return c ? c.costJpy + c.shipJpy + c.dutyJpy : 0;
+}
+
+export function hasCost(c?: CoinCost): boolean {
+  return Boolean(c && COST_KEYS.some((k) => c[k] > 0));
+}
 
 export const MEMO_MAX = 2000;
 
-export const EMPTY_PRICE_INFO: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {} };
+export const EMPTY_PRICE_INFO: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {}, costs: {} };
 
 /** 管理者専用メモ（公開ページからは読めない別コレクションに保存） */
 export type CoinPrivate = {

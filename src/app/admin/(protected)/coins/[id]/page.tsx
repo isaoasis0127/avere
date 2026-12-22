@@ -4,18 +4,18 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import CoinForm from '@/components/admin/CoinForm';
 import { getCoin, getCoinInternal, getReviewNotes } from '@/lib/admin';
-import type { Coin } from '@/lib/types';
+import { EMPTY_COST, type Coin, type CoinCost } from '@/lib/types';
 
 export default function EditCoinPage({ params }: { params: { id: string } }) {
-  const [data, setData] = useState<{ coin: Coin; notes: string; price: number; memo: string } | null | undefined>(undefined);
+  const [data, setData] = useState<{ coin: Coin; notes: string; price: number; memo: string; cost: CoinCost } | null | undefined>(undefined);
 
   useEffect(() => {
     Promise.all([
       getCoin(params.id),
       getReviewNotes(params.id).catch(() => ''),
-      getCoinInternal(params.id).catch(() => ({ price: 0, memo: '' })),
+      getCoinInternal(params.id).catch(() => ({ price: 0, memo: '', cost: { ...EMPTY_COST } })),
     ])
-      .then(([coin, notes, x]) => setData(coin ? { coin, notes, price: x.price, memo: x.memo } : null))
+      .then(([coin, notes, x]) => setData(coin ? { coin, notes, price: x.price, memo: x.memo, cost: x.cost } : null))
       .catch(() => setData(null));
   }, [params.id]);
 
@@ -26,5 +26,5 @@ export default function EditCoinPage({ params }: { params: { id: string } }) {
         コインが見つかりません。<Link href="/admin/coins">商品管理へ戻る</Link>
       </p>
     );
-  return <CoinForm coin={data.coin} initialReviewNotes={data.notes} initialPrice={data.price} initialMemo={data.memo} />;
+  return <CoinForm coin={data.coin} initialReviewNotes={data.notes} initialPrice={data.price} initialMemo={data.memo} initialCost={data.cost} />;
 }

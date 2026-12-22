@@ -671,3 +671,14 @@ textarea.input { resize: vertical; min-height: 140px; }
 .cat-memo-box { margin: 16px 0 4px; padding: 12px 14px; background: #faf8f4; border-left: 3px solid #c9bfae; }
 .cat-memo-head { font-size: 11px; letter-spacing: .1em; color: #8a8378; margin-bottom: 2px; }
 .cat-memo-box .cat-memo { margin: 0; font-size: 14px; color: var(--c-ink); }
+
+/* ---- 管理画面：原価 ---- */
+.cost-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.cost-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; padding-top: 12px; border-top: 1px solid var(--c-line); font-size: 14px; }
+.cost-total strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .cost-grid { grid-template-columns: 1fr; } }
+.cat-cost table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.cat-cost th, .cat-cost td { padding: 4px 6px; text-align: right; font-weight: 400; }
+.cat-cost th[scope="row"] { text-align: left; color: #6b655c; }
+.cat-cost thead th { font-size: 11px; color: #8a8378; }
+.cat-cost tfoot th, .cat-cost tfoot td { border-top: 1px solid #d9d1c3; font-weight: 600; color: var(--c-ink); }

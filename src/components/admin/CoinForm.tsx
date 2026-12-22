@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ngcLookupUrl, normalizeNgcCert } from '@/lib/format';
+import { formatYen, ngcLookupUrl, normalizeNgcCert } from '@/lib/format';
 import {
   ACCEPTED_TYPES,
   MAX_SOURCE_BYTES,
@@ -17,13 +17,17 @@ import {
   removeImage,
   saveReviewNotes,
   updateCoin,
-  uploadCoinImage, setCoinPrice, setMemo } from '@/lib/admin';
+  uploadCoinImage, setCoinPrice, setCost, setMemo } from '@/lib/admin';
 import {
   CATEGORIES,
+  COST_KEYS,
+  EMPTY_COST,
   EMPTY_INTRO,
+  costTotal,
   INTRO_SECTIONS,
   MAX_IMAGES,
   type Coin,
+  type CoinCost,
   type CoinFields,
   type CoinImage,
   type CoinIntro,
@@ -31,9 +35,40 @@ import {
 
 const MATERIALS = ['', '金', '銀', '銅', '白金', 'その他'];
 
-type Props = { coin?: Coin; initialReviewNotes?: string; initialPrice?: number; initialMemo?: string };
+type Props = { coin?: Coin; initialReviewNotes?: string; initialPrice?: number; initialMemo?: string; initialCost?: CoinCost };
 
-export default function CoinForm({ coin, initialReviewNotes = '', initialPrice = 0, initialMemo = '' }: Props) {
+const COST_FIELDS: { key: keyof CoinCost; label: string; unit: 'USD' | 'JPY' }[] = [
+  { key: 'costUsd', label: '仕入原価', unit: 'USD' },
+  { key: 'costJpy', label: '仕入原価', unit: 'JPY' },
+  { key: 'shipUsd', label: '輸送費', unit: 'USD' },
+  { key: 'shipJpy', label: '輸送費', unit: 'JPY' },
+  { key: 'dutyUsd', label: '関税', unit: 'USD' },
+  { key: 'dutyJpy', label: '関税', unit: 'JPY' },
+];
+
+const costStr = (n: number) => (n > 0 ? String(n) : '');
+const costNum = (s: string) => {
+  const n = Number(s.replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+
+export default function CoinForm({ coin, initialReviewNotes = '', initialPrice = 0, initialMemo = '', initialCost = EMPTY_COST }: Props) {
+  const [cost, setCostText] = useState<Record<keyof CoinCost, string>>({
+    costUsd: costStr(initialCost.costUsd),
+    costJpy: costStr(initialCost.costJpy),
+    shipUsd: costStr(initialCost.shipUsd),
+    shipJpy: costStr(initialCost.shipJpy),
+    dutyUsd: costStr(initialCost.dutyUsd),
+    dutyJpy: costStr(initialCost.dutyJpy),
+  });
+  const costValue: CoinCost = {
+    costUsd: costNum(cost.costUsd),
+    costJpy: costNum(cost.costJpy),
+    shipUsd: costNum(cost.shipUsd),
+    shipJpy: costNum(cost.shipJpy),
+    dutyUsd: costNum(cost.dutyUsd),
+    dutyJpy: costNum(cost.dutyJpy),
+  };
   const [memo, setMemoText] = useState(initialMemo);
   const router = useRouter();
   const isNew = !coin;
@@ -317,6 +352,7 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
       await saveReviewNotes(id, reviewNotes.trim());
       await setCoinPrice(id, f.price.trim() ? price : 0);
       if (memo.trim() !== initialMemo.trim()) await setMemo(id, memo);
+      if (COST_KEYS.some((k) => costValue[k] !== initialCost[k])) await setCost(id, costValue);
       await Promise.all(removedPaths.map(removeImage));
       freshPaths.current.clear();
       setDirty(false);
@@ -507,6 +543,33 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
                 onChange={(e) => (setMemoText(e.target.value), touch())}
                 placeholder="例：12/20 ○○様に成約／委託先に出品中 など"
               />
+            </div>
+          </fieldset>
+
+          {/* ---- 原価 ---- */}
+          <fieldset className="fieldset">
+            <legend>原価（価格表示版にだけ表示）</legend>
+            <div className="cost-grid">
+              {COST_FIELDS.map((c) => (
+                <div className="field" key={c.key}>
+                  <label htmlFor={`c-${c.key}`}>
+                    {c.label}（{c.unit}）
+                  </label>
+                  <input
+                    id={`c-${c.key}`}
+                    className="input"
+                    inputMode="decimal"
+                    style={{ textAlign: 'right' }}
+                    value={cost[c.key]}
+                    onChange={(e) => (setCostText((x) => ({ ...x, [c.key]: e.target.value })), touch())}
+                    placeholder={c.unit === 'USD' ? '0.00' : '0'}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="cost-total">
+              原価合計（JPY）<strong>{formatYen(costTotal(costValue))}</strong>
+              <span className="cell-sub">＝ 仕入原価 + 輸送費 + 関税（JPY）</span>
             </div>
           </fieldset>
 

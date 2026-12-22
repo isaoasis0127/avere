@@ -6,7 +6,7 @@ import CoinGallery from '@/components/CoinGallery';
 import CoinCard from '@/components/CoinCard';
 import { cachedPublishedCoin, cachedPublishedCoins } from '@/lib/cached';
 import { formatYen, gradeLabel, ngcLookupUrl, originLabel } from '@/lib/format';
-import { INTRO_SECTIONS, type PriceInfo } from '@/lib/types';
+import { INTRO_SECTIONS, costTotal, hasCost, type PriceInfo } from '@/lib/types';
 import { shownPrice } from '@/lib/priceInfo';
 
 type Props = {
@@ -97,6 +97,49 @@ export default async function CoinDetailView({ id, base = '', info }: Props) {
                 )}
               </div>
             )}
+            {info && hasCost(info.costs[coin.id]) && (() => {
+              const c = info.costs[coin.id];
+              const usd = (n: number) => (n ? `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '—');
+              const yen = (n: number) => (n ? formatYen(n) : '—');
+              return (
+                <div className="cat-memo-box cat-cost">
+                  <div className="cat-memo-head">原価</div>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col" />
+                        <th scope="col">USD</th>
+                        <th scope="col">JPY</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">仕入原価</th>
+                        <td>{usd(c.costUsd)}</td>
+                        <td>{yen(c.costJpy)}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">輸送費</th>
+                        <td>{usd(c.shipUsd)}</td>
+                        <td>{yen(c.shipJpy)}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">関税</th>
+                        <td>{usd(c.dutyUsd)}</td>
+                        <td>{yen(c.dutyJpy)}</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <th scope="row">合計</th>
+                        <td />
+                        <td>{formatYen(costTotal(c))}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              );
+            })()}
             {info?.memos[coin.id] && (
               <div className="cat-memo-box">
                 <div className="cat-memo-head">メモ</div>

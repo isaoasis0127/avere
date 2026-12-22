@@ -1,6 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
-import { EMPTY_PRICE_INFO, type PriceInfo } from '@/lib/types';
+import { COST_KEYS, EMPTY_COST, EMPTY_PRICE_INFO, hasCost, type PriceInfo } from '@/lib/types';
 
 /**
  * 価格（coinPrices コレクション）を読む。
@@ -31,7 +31,9 @@ async function viewerToken(): Promise<string> {
 type FsNum = { integerValue?: string; doubleValue?: number };
 type FsDoc = {
   name: string;
-  fields?: { price?: FsNum; soldPrice?: FsNum; inHand?: { booleanValue?: boolean }; memo?: { stringValue?: string } };
+  fields?: { price?: FsNum; soldPrice?: FsNum; inHand?: { booleanValue?: boolean }; memo?: { stringValue?: string } } & Partial<
+    Record<(typeof COST_KEYS)[number], FsNum>
+  >;
 };
 
 const num = (v?: FsNum) => (v?.integerValue !== undefined ? Number(v.integerValue) : Number(v?.doubleValue ?? 0));
@@ -43,7 +45,7 @@ async function loadPrices(): Promise<PriceInfo> {
   }
   try {
     const t = await viewerToken();
-    const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {} };
+    const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {}, costs: {} };
     let pageToken = '';
     do {
       const url = new URL(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/coinPrices`);
@@ -62,6 +64,12 @@ async function loadPrices(): Promise<PriceInfo> {
         if (d.fields?.inHand?.booleanValue === true) out.inHand[id] = true;
         const memo = d.fields?.memo?.stringValue ?? '';
         if (memo.trim()) out.memos[id] = memo;
+        const cost = { ...EMPTY_COST };
+        COST_KEYS.forEach((k) => {
+          const n = num(d.fields?.[k]);
+          cost[k] = Number.isFinite(n) && n > 0 ? n : 0;
+        });
+        if (hasCost(cost)) out.costs[id] = cost;
       }
       pageToken = data.nextPageToken ?? '';
     } while (pageToken);
