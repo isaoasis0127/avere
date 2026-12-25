@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { deleteCoin, listAllCoins, listPriceInfo, setCoinPrice, setCoinPublished, setCoinSold, setCost, setInHand, setMemo, setOwner, setSoldPrice, getReviewNotes } from '@/lib/admin';
 import { formatDate, formatYen, ngcLookupUrl, originLabel } from '@/lib/format';
-import { COST_KEYS, EMPTY_COST, EMPTY_PRICE_INFO, costTotal, type Coin, type CoinCost, type PriceInfo } from '@/lib/types';
+import { COST_KEYS, EMPTY_COST, EMPTY_PRICE_INFO, OWNER_PRESETS, costTotal, type Coin, type CoinCost, type PriceInfo } from '@/lib/types';
 
 type Filter = 'all' | 'pub' | 'priv' | 'noimage' | 'noprice' | 'sale' | 'sold' | 'hand';
 
@@ -297,7 +297,7 @@ export default function AdminCoinsPage() {
 
   const [ownerBusy, setOwnerBusy] = useState(false);
   const noOwner = (coins ?? []).filter((c) => !info.owners[c.id]);
-  const ownerOptions = Array.from(new Set(['PAC', 'Avere', ...Object.values(info.owners)])).filter(Boolean);
+  const ownerOptions = Array.from(new Set([...OWNER_PRESETS, ...Object.values(info.owners)])).filter(Boolean);
 
   /** 所有者が未設定のコインに初期値を入れる。在庫システムから取り込んだもの = Avere、それ以外（直近に追加したもの）= PAC */
   async function initOwners() {

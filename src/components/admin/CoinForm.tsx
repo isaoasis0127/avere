@@ -21,6 +21,7 @@ import {
 import {
   CATEGORIES,
   COST_KEYS,
+  OWNER_PRESETS,
   EMPTY_COST,
   EMPTY_INTRO,
   costTotal,
@@ -542,11 +543,12 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
                 maxLength={100}
                 value={owner}
                 onChange={(e) => (setOwnerText(e.target.value), touch())}
-                placeholder="PAC / Avere"
+                placeholder="PAC / Avere / CODE など"
               />
               <datalist id="c-owner-options">
-                <option value="PAC" />
-                <option value="Avere" />
+                {OWNER_PRESETS.map((o) => (
+                  <option key={o} value={o} />
+                ))}
               </datalist>
             </div>
             <div className="field">
