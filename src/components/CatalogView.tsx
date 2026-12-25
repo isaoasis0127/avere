@@ -7,6 +7,7 @@ import { cachedPublishedCoins } from '@/lib/cached';
 import { coverImage, isNewCoin, sortCoins, type SortKey } from '@/lib/coins';
 import { formatYen, gradeLabel } from '@/lib/format';
 import { shownPrice } from '@/lib/priceInfo';
+import PriceLines from './PriceLines';
 import { CATEGORIES, EMPTY_PRICE_INFO, costTotal, type Coin, type PriceInfo } from '@/lib/types';
 
 type Sort = SortKey | 'price_desc' | 'price_asc';
@@ -245,7 +246,6 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                     {shown.map((c, i) => {
                       const grade = gradeLabel(c.gradingCompany, c.grade);
                       const img = coverImage(c);
-                      const yen = shownPrice(c, info);
                       return (
                         <tr key={c.id} className={c.sold ? 'is-sold' : undefined}>
                           <td className="num muted">{i + 1}</td>
@@ -270,14 +270,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                           <td className="muted sp-hide">{c.ngcCert || '—'}</td>
                           <td className="num muted sp-hide">{costTotal(info.costs[c.id]) ? formatYen(costTotal(info.costs[c.id])) : '—'}</td>
                           <td className="num">
-                            {yen ? (
-                              <>
-                                {c.sold && <span className="cat-price-label">成約 </span>}
-                                {formatYen(yen)}
-                              </>
-                            ) : (
-                              <span className="cat-price-none">{c.sold ? '成約価格未入力' : '価格未定'}</span>
-                            )}
+                            <PriceLines price={info.prices[c.id] ?? 0} soldPrice={info.soldPrices[c.id] ?? 0} sold={c.sold} tax={false} />
                           </td>
                         </tr>
                       );
@@ -319,7 +312,8 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                     coin={c}
                     eager={i < 8}
                     base={base}
-                    price={info ? shownPrice(c, info) : undefined}
+                    price={info ? (info.prices[c.id] ?? 0) : undefined}
+                    soldPrice={info ? (info.soldPrices[c.id] ?? 0) : undefined}
                     inHand={info ? Boolean(info.inHand[c.id]) : undefined}
                     memo={info?.memos[c.id]}
                   />

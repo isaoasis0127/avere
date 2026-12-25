@@ -1,23 +1,26 @@
 import Link from 'next/link';
 import type { Coin } from '@/lib/types';
 import { coverImage, isNewCoin } from '@/lib/coins';
-import { formatYen, gradeLabel, originLabel } from '@/lib/format';
+import { gradeLabel, originLabel } from '@/lib/format';
 import CoinImage from './CoinImage';
+import PriceLines from './PriceLines';
 
 type Props = {
   coin: Coin;
   eager?: boolean;
   /** '' = 公開カタログ、'/price' = 価格表示版 */
   base?: string;
-  /** 価格表示版のときだけ渡す。0 は価格未定。売却済みは成約価格 */
+  /** 価格表示版のときだけ渡す。0 は価格未定 */
   price?: number;
+  /** 価格表示版のときだけ渡す。売却済みの成約価格 */
+  soldPrice?: number;
   /** 価格表示版のときだけ渡す */
   inHand?: boolean;
   /** 価格表示版のときだけ渡す */
   memo?: string;
 };
 
-export default function CoinCard({ coin, eager, base = '', price, inHand, memo }: Props) {
+export default function CoinCard({ coin, eager, base = '', price, soldPrice, inHand, memo }: Props) {
   const grade = gradeLabel(coin.gradingCompany, coin.grade);
   const origin = originLabel(coin.country, coin.year);
   return (
@@ -38,15 +41,7 @@ export default function CoinCard({ coin, eager, base = '', price, inHand, memo }
       {origin && <div className="cat-card-origin">{origin}</div>}
       {price !== undefined && (
         <div className="cat-card-price">
-          {price > 0 ? (
-            <>
-              {coin.sold && <span className="cat-price-label">成約 </span>}
-              {formatYen(price)}
-              <span className="cat-price-note">（税込）</span>
-            </>
-          ) : (
-            <span className="cat-price-none">{coin.sold ? '成約価格未入力' : '価格未定'}</span>
-          )}
+          <PriceLines price={price} soldPrice={soldPrice ?? 0} sold={coin.sold} />
         </div>
       )}
       {memo && <div className="cat-memo cat-memo-card">{memo}</div>}

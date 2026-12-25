@@ -683,3 +683,9 @@ textarea.input { resize: vertical; min-height: 140px; }
 .cat-cost thead th { font-size: 11px; color: #8a8378; }
 .cat-cost tfoot th, .cat-cost tfoot td { border-top: 1px solid #d9d1c3; font-weight: 600; color: var(--c-ink); }
 .cat-flag-owner { background: #eef0f5; color: #3d4a66; }
+
+/* 売却済み：販売価格の下に成約価格 */
+.cat-price-line { display: block; }
+.cat-price-sold { margin-top: 2px; font-size: .8em; color: #8a8378; }
+.cat-price .cat-price-sold { font-size: 18px; margin-top: 4px; }
+.cat-price.is-sold { color: inherit; }

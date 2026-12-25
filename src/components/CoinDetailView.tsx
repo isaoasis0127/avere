@@ -7,7 +7,7 @@ import CoinCard from '@/components/CoinCard';
 import { cachedPublishedCoin, cachedPublishedCoins } from '@/lib/cached';
 import { formatYen, gradeLabel, ngcLookupUrl, originLabel } from '@/lib/format';
 import { INTRO_SECTIONS, costTotal, hasCost, type PriceInfo } from '@/lib/types';
-import { shownPrice } from '@/lib/priceInfo';
+import PriceLines from './PriceLines';
 
 type Props = {
   id: string;
@@ -87,15 +87,7 @@ export default async function CoinDetailView({ id, base = '', info }: Props) {
                     {info.inHand[coin.id] && <span className="cat-flag cat-flag-hand">手元にあります</span>}
                   </div>
                 )}
-                {shownPrice(coin, info) ? (
-                  <>
-                    {coin.sold && <span className="cat-price-label">成約価格 </span>}
-                    {formatYen(shownPrice(coin, info))}
-                    <span className="cat-price-note">（税込）</span>
-                  </>
-                ) : (
-                  <span className="cat-price-none">{coin.sold ? '成約価格未入力' : '価格未定'}</span>
-                )}
+                <PriceLines price={info.prices[coin.id] ?? 0} soldPrice={info.soldPrices[coin.id] ?? 0} sold={coin.sold} soldLabel="成約価格" />
               </div>
             )}
             {info && hasCost(info.costs[coin.id]) && (() => {
@@ -195,7 +187,8 @@ export default async function CoinDetailView({ id, base = '', info }: Props) {
                   key={c.id}
                   coin={c}
                   base={base}
-                  price={info ? shownPrice(c, info) : undefined}
+                  price={info ? (info.prices[c.id] ?? 0) : undefined}
+                  soldPrice={info ? (info.soldPrices[c.id] ?? 0) : undefined}
                   inHand={info ? Boolean(info.inHand[c.id]) : undefined}
                 />
               ))}
