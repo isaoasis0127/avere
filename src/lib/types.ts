@@ -83,7 +83,7 @@ export type PriceInfo = {
 export const OWNER_MAX = 100;
 
 /** 所有者の候補（入力欄の候補に出す。候補以外も自由に入力できる） */
-export const OWNER_PRESETS = ['PAC', 'Avere', 'Avere1', 'Avere2', 'CODE', 'SUN', 'GES'];
+export const OWNER_PRESETS = ['Avere', 'Avere1', 'Avere2', 'CODE', 'SUN', 'GES'];
 
 /** 原価。USD・JPY とも手入力。合計は JPY の3項目の和 */
 export type CoinCost = {

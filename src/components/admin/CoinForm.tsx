@@ -543,7 +543,7 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
                 maxLength={100}
                 value={owner}
                 onChange={(e) => (setOwnerText(e.target.value), touch())}
-                placeholder="PAC / Avere / CODE など"
+                placeholder="Avere / CODE / SUN など"
               />
               <datalist id="c-owner-options">
                 {OWNER_PRESETS.map((o) => (
