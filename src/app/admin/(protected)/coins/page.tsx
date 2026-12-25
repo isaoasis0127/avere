@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { deleteCoin, listAllCoins, listPriceInfo, setCoinPrice, setCoinPublished, setCoinSold, setCost, setInHand, setMemo, setSoldPrice } from '@/lib/admin';
+import { deleteCoin, listAllCoins, listPriceInfo, setCoinPrice, setCoinPublished, setCoinSold, setCost, setInHand, setMemo, setOwner, setSoldPrice, getReviewNotes } from '@/lib/admin';
 import { formatDate, formatYen, ngcLookupUrl, originLabel } from '@/lib/format';
 import { COST_KEYS, EMPTY_COST, EMPTY_PRICE_INFO, costTotal, type Coin, type CoinCost, type PriceInfo } from '@/lib/types';
 
@@ -179,6 +179,45 @@ function CostCell({ value, save, onSaved, onError }: { value?: CoinCost; save: (
   );
 }
 
+/** 一覧からその場で所有者を入力する欄。フォーカスを外すか Enter で保存 */
+function OwnerCell({ value, save, onSaved, onError }: { value: string; save: (v: string) => Promise<void>; onSaved: (v: string) => void; onError: () => void }) {
+  const [v, setV] = useState(value);
+  const [state, setState] = useState<'' | 'saving' | 'saved'>('');
+  useEffect(() => setV(value), [value]);
+  async function commit() {
+    if (v.trim() === value.trim()) return;
+    setState('saving');
+    try {
+      await save(v);
+      onSaved(v.trim());
+      setState('saved');
+      setTimeout(() => setState(''), 1500);
+    } catch {
+      setState('');
+      onError();
+    }
+  }
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <input
+        className="input"
+        aria-label="所有者"
+        placeholder="所有者"
+        list="owner-options"
+        maxLength={100}
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+        style={{ width: 110, padding: '6px 8px', fontSize: 13 }}
+      />
+      <span className="cell-sub" aria-live="polite" style={{ minHeight: 16 }}>
+        {state === 'saving' ? '保存中' : state === 'saved' ? '保存済' : ''}
+      </span>
+    </span>
+  );
+}
+
 export default function AdminCoinsPage() {
   const [coins, setCoins] = useState<Coin[] | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
@@ -220,7 +259,7 @@ export default function AdminCoinsPage() {
       if (filter === 'sold' && !c.sold) return false;
       if (filter === 'hand' && !info.inHand[c.id]) return false;
       if (!kw) return true;
-      return [c.name, c.country, c.year, c.managementNo, c.ngcCert, info.memos[c.id] ?? ''].some((v) => v.toLowerCase().includes(kw));
+      return [c.name, c.country, c.year, c.managementNo, c.ngcCert, info.memos[c.id] ?? '', info.owners[c.id] ?? ''].some((v) => v.toLowerCase().includes(kw));
     });
   }, [coins, filter, q, prices, info]);
 
@@ -253,6 +292,35 @@ export default function AdminCoinsPage() {
     } catch {
       put(!on);
       setError('「手元」を変更できませんでした。');
+    }
+  }
+
+  const [ownerBusy, setOwnerBusy] = useState(false);
+  const noOwner = (coins ?? []).filter((c) => !info.owners[c.id]);
+  const ownerOptions = Array.from(new Set(['PAC', 'Avere', ...Object.values(info.owners)])).filter(Boolean);
+
+  /** 所有者が未設定のコインに初期値を入れる。在庫システムから取り込んだもの = Avere、それ以外（直近に追加したもの）= PAC */
+  async function initOwners() {
+    setOwnerBusy(true);
+    try {
+      const notes = await Promise.all(noOwner.map((c) => getReviewNotes(c.id).catch(() => '')));
+      const plan = noOwner.map((c, i) => ({ c, owner: notes[i].startsWith('在庫値付けシステムから取り込み') ? 'Avere' : 'PAC' }));
+      const pac = plan.filter((p) => p.owner === 'PAC');
+      const msg =
+        `所有者が未設定の ${plan.length} 枚に初期値を入れます。\n\n` +
+        `・Avere（在庫システムから取り込んだもの）：${plan.length - pac.length} 枚\n` +
+        `・PAC（それ以外）：${pac.length} 枚\n` +
+        (pac.length ? `\nPAC にするコイン：\n${pac.map((p) => `　${p.c.name}`).join('\n')}\n` : '') +
+        `\nよろしいですか？（あとから一覧で変更できます）`;
+      if (!window.confirm(msg)) return;
+      for (const p of plan) {
+        await setOwner(p.c.id, p.owner);
+        setInfo((x) => ({ ...x, owners: { ...x.owners, [p.c.id]: p.owner } }));
+      }
+    } catch {
+      setError('所有者を設定できませんでした。');
+    } finally {
+      setOwnerBusy(false);
     }
   }
 
@@ -314,13 +382,28 @@ export default function AdminCoinsPage() {
             <path d="M21 21l-4.5-4.5" />
           </svg>
           <span className="sr-only">検索</span>
-          <input type="search" placeholder="名称・管理番号・鑑定番号・メモで検索" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" placeholder="名称・管理番号・鑑定番号・メモ・所有者で検索" value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
       </div>
 
       {error && (
         <p className="form-error" role="alert" style={{ marginTop: 16 }}>
           {error}
+        </p>
+      )}
+
+      <datalist id="owner-options">
+        {ownerOptions.map((o) => (
+          <option key={o} value={o} />
+        ))}
+      </datalist>
+
+      {coins && noOwner.length > 0 && (
+        <p className="hint" style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+          所有者が未設定のコインが {noOwner.length} 枚あります。
+          <button type="button" className="btn" onClick={initOwners} disabled={ownerBusy}>
+            {ownerBusy ? '設定中…' : '初期値を入れる（取り込み分 = Avere・それ以外 = PAC）'}
+          </button>
         </p>
       )}
 
@@ -338,6 +421,7 @@ export default function AdminCoinsPage() {
                 <th>管理番号 / NGC</th>
                 <th>カテゴリ</th>
                 <th>価格（価格表示版）</th>
+                <th>所有者</th>
                 <th>原価（JPY）</th>
                 <th>状態</th>
                 <th>手元</th>
@@ -392,6 +476,14 @@ export default function AdminCoinsPage() {
                         />
                       </div>
                     )}
+                  </td>
+                  <td>
+                    <OwnerCell
+                      value={info.owners[c.id] ?? ''}
+                      save={(v) => setOwner(c.id, v)}
+                      onSaved={(v) => setInfo((i) => ({ ...i, owners: { ...i.owners, [c.id]: v } }))}
+                      onError={() => setError(`「${c.name}」の所有者を保存できませんでした。`)}
+                    />
                   </td>
                   <td>
                     <CostCell

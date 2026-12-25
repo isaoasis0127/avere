@@ -17,7 +17,7 @@ import {
 import { auth, db } from './firebase';
 import { toCoin } from './coins';
 import type { AiDraft, Coin, CoinFields, CoinImage, CoinIntro, Inquiry, InquiryStatus, LabelRead, PriceInfo } from './types';
-import { COST_KEYS, EMPTY_COST, MEMO_MAX, hasCost, type CoinCost } from './types';
+import { COST_KEYS, EMPTY_COST, MEMO_MAX, OWNER_MAX, hasCost, type CoinCost } from './types';
 
 // ---------- 権限 ----------
 
@@ -81,16 +81,16 @@ function readCost(x: Record<string, unknown>): CoinCost {
   return c;
 }
 
-export async function getCoinInternal(id: string): Promise<{ price: number; memo: string; cost: CoinCost }> {
+export async function getCoinInternal(id: string): Promise<{ price: number; memo: string; cost: CoinCost; owner: string }> {
   const d = await getDoc(doc(db(), 'coinPrices', id));
-  if (!d.exists()) return { price: 0, memo: '', cost: { ...EMPTY_COST } };
+  if (!d.exists()) return { price: 0, memo: '', cost: { ...EMPTY_COST }, owner: '' };
   const x = d.data();
-  return { price: Number(x.price ?? 0), memo: String(x.memo ?? ''), cost: readCost(x) };
+  return { price: Number(x.price ?? 0), memo: String(x.memo ?? ''), cost: readCost(x), owner: String(x.owner ?? '') };
 }
 
 export async function listPriceInfo(): Promise<PriceInfo> {
   const snap = await getDocs(collection(db(), 'coinPrices'));
-  const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {}, costs: {} };
+  const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {}, costs: {}, owners: {} };
   snap.docs.forEach((d) => {
     const x = d.data();
     const p = Number(x.price ?? 0);
@@ -101,6 +101,7 @@ export async function listPriceInfo(): Promise<PriceInfo> {
     if (typeof x.memo === 'string' && x.memo.trim()) out.memos[d.id] = x.memo;
     const cost = readCost(x);
     if (hasCost(cost)) out.costs[d.id] = cost;
+    if (typeof x.owner === 'string' && x.owner.trim()) out.owners[d.id] = x.owner.trim();
   });
   return out;
 }
@@ -108,7 +109,7 @@ export async function listPriceInfo(): Promise<PriceInfo> {
 /** 既存の値を残したまま一部だけ更新する */
 async function mergeInternal(
   id: string,
-  data: { price?: number; soldPrice?: number; inHand?: boolean; memo?: string } & Partial<CoinCost>,
+  data: { price?: number; soldPrice?: number; inHand?: boolean; memo?: string; owner?: string } & Partial<CoinCost>,
 ) {
   await setDoc(doc(db(), 'coinPrices', id), { ...data, updatedAt: serverTimestamp() }, { merge: true });
 }
@@ -132,6 +133,11 @@ export async function setCost(id: string, cost: CoinCost) {
   const c = { ...EMPTY_COST };
   COST_KEYS.forEach((k) => (c[k] = Math.max(0, Math.round(cost[k] * 100) / 100 || 0)));
   await mergeInternal(id, c);
+}
+
+/** 所有者（価格表示版に表示される） */
+export async function setOwner(id: string, owner: string) {
+  await mergeInternal(id, { owner: owner.trim().slice(0, OWNER_MAX) });
 }
 
 /** メモ（価格表示版に表示される） */

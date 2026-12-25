@@ -31,7 +31,7 @@ async function viewerToken(): Promise<string> {
 type FsNum = { integerValue?: string; doubleValue?: number };
 type FsDoc = {
   name: string;
-  fields?: { price?: FsNum; soldPrice?: FsNum; inHand?: { booleanValue?: boolean }; memo?: { stringValue?: string } } & Partial<
+  fields?: { price?: FsNum; soldPrice?: FsNum; inHand?: { booleanValue?: boolean }; memo?: { stringValue?: string }; owner?: { stringValue?: string } } & Partial<
     Record<(typeof COST_KEYS)[number], FsNum>
   >;
 };
@@ -45,7 +45,7 @@ async function loadPrices(): Promise<PriceInfo> {
   }
   try {
     const t = await viewerToken();
-    const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {}, costs: {} };
+    const out: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {}, costs: {}, owners: {} };
     let pageToken = '';
     do {
       const url = new URL(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/coinPrices`);
@@ -70,6 +70,8 @@ async function loadPrices(): Promise<PriceInfo> {
           cost[k] = Number.isFinite(n) && n > 0 ? n : 0;
         });
         if (hasCost(cost)) out.costs[id] = cost;
+        const owner = (d.fields?.owner?.stringValue ?? '').trim();
+        if (owner) out.owners[id] = owner;
       }
       pageToken = data.nextPageToken ?? '';
     } while (pageToken);
@@ -81,7 +83,7 @@ async function loadPrices(): Promise<PriceInfo> {
 }
 
 /** 管理画面で価格を変えてから価格表示版に反映されるまで最大60秒 */
-const cachedRaw = unstable_cache(loadPrices, ['coin-prices-v3'], { revalidate: 60 });
+const cachedRaw = unstable_cache(loadPrices, ['coin-prices-v4'], { revalidate: 60 });
 
 /** 以前の形式で残ったキャッシュでも落ちないよう、項目をそろえて返す */
 export async function cachedPrices(): Promise<PriceInfo> {
@@ -92,5 +94,6 @@ export async function cachedPrices(): Promise<PriceInfo> {
     inHand: x?.inHand ?? {},
     memos: x?.memos ?? {},
     costs: x?.costs ?? {},
+    owners: x?.owners ?? {},
   };
 }

@@ -15,21 +15,22 @@ type St = 'all' | 'sale' | 'sold';
 const SORTS: Sort[] = ['new', 'old', 'name'];
 const PRICE_SORTS: Sort[] = [...SORTS, 'price_desc', 'price_asc'];
 
-type Q = { cat: string; sort: Sort; view: View; st: St; hand: boolean };
+type Q = { cat: string; sort: Sort; view: View; st: St; hand: boolean; own: string };
 
-function href(base: string, { cat, sort, view, st, hand }: Q) {
+function href(base: string, { cat, sort, view, st, hand, own }: Q) {
   const q = new URLSearchParams();
   if (cat) q.set('cat', cat);
   if (sort !== 'new') q.set('sort', sort);
   if (view !== 'card') q.set('view', view);
   if (st !== 'all') q.set('st', st);
   if (hand) q.set('hand', '1');
+  if (own) q.set('own', own);
   const s = q.toString();
   return s ? `${base || '/'}?${s}` : base || '/';
 }
 
 type Props = {
-  searchParams: { sort?: string; cat?: string; view?: string; st?: string; hand?: string };
+  searchParams: { sort?: string; cat?: string; view?: string; st?: string; hand?: string; own?: string };
   /** '' = 公開カタログ、'/price' = 価格表示版 */
   base?: string;
   /** 価格表示版のときだけ渡す（価格・成約価格・手元） */
@@ -62,11 +63,14 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
   const view: View = info && searchParams.view === 'table' ? 'table' : 'card';
   const st: St = info && (searchParams.st === 'sale' || searchParams.st === 'sold') ? searchParams.st : 'all';
   const hand = Boolean(info) && searchParams.hand === '1';
+  const ownerOf = (c: Coin) => info?.owners[c.id] || '未設定';
   const published = await cachedPublishedCoins();
   // 売却済みは公開カタログには出さない
   const all = info ? published : published.filter((c) => !c.sold);
+  const ownerList = info ? Array.from(new Set(all.map(ownerOf))).sort((a, b) => (a === '未設定' ? 1 : b === '未設定' ? -1 : a.localeCompare(b, 'ja'))) : [];
+  const own = info && searchParams.own && ownerList.includes(searchParams.own) ? searchParams.own : '';
   const pool = all.filter(
-    (c) => (st === 'sale' ? !c.sold : st === 'sold' ? c.sold : true) && (!hand || info?.inHand[c.id]),
+    (c) => (st === 'sale' ? !c.sold : st === 'sold' ? c.sold : true) && (!hand || info?.inHand[c.id]) && (!own || ownerOf(c) === own),
   );
   const now = Date.now();
 
@@ -90,7 +94,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
       : sortCoins(filtered, sort);
   // 売却済みは最後にまとめる
   const shown = info ? [...sorted.filter((c) => !c.sold), ...sorted.filter((c) => c.sold)] : sorted;
-  const q: Q = { cat, sort, view, st, hand };
+  const q: Q = { cat, sort, view, st, hand, own };
 
   const sum = info ? summarize(shown, info) : null;
   const byCat = info
@@ -131,6 +135,23 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                       手元にあるコインのみ <span className="cat-count">({all.filter((c) => info.inHand[c.id]).length})</span>
                     </Link>
                   </li>
+                </ul>
+                <div className="cat-side-head">OWNER</div>
+                <ul className="cat-filter cat-filter-st">
+                  <li>
+                    <Link href={href(base, { ...q, own: '' })} aria-current={!own ? 'true' : undefined}>
+                      <span className="cat-check" aria-hidden="true" />
+                      すべて
+                    </Link>
+                  </li>
+                  {ownerList.map((o) => (
+                    <li key={o}>
+                      <Link href={href(base, { ...q, own: own === o ? '' : o })} aria-current={own === o ? 'true' : undefined}>
+                        <span className="cat-check" aria-hidden="true" />
+                        {o} <span className="cat-count">({all.filter((c) => ownerOf(c) === o).length})</span>
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </>
             )}
@@ -198,7 +219,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                     </Link>
                   </div>
                 )}
-                <SortSelect value={sort} cat={cat} base={base} view={view} st={st} hand={hand} withPrice={Boolean(info)} />
+                <SortSelect value={sort} cat={cat} base={base} view={view} st={st} hand={hand} own={own} withPrice={Boolean(info)} />
               </div>
             </div>
 
@@ -212,7 +233,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                       <th scope="col" className="num">No.</th>
                       <th scope="col">画像</th>
                       <th scope="col">コイン</th>
-                      <th scope="col" className="sp-hide">状態</th>
+                      <th scope="col" className="sp-hide">所有者</th>
                       <th scope="col" className="sp-hide">カテゴリ</th>
                       <th scope="col" className="sp-hide">素材</th>
                       <th scope="col" className="sp-hide">NGC 鑑定番号</th>
@@ -243,7 +264,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
                             </div>
                             {info.memos[c.id] && <div className="cat-memo">{info.memos[c.id]}</div>}
                           </td>
-                          <td className="muted sp-hide">{c.sold ? '売却済み' : '販売中'}</td>
+                          <td className="muted sp-hide">{info.owners[c.id] || '—'}</td>
                           <td className="muted sp-hide">{c.category || '—'}</td>
                           <td className="muted sp-hide">{c.material || '—'}</td>
                           <td className="muted sp-hide">{c.ngcCert || '—'}</td>
@@ -308,7 +329,7 @@ export default async function CatalogView({ searchParams, base = '', info }: Pro
 
             {view === 'table' && byCat.length > 0 && sumAll && (
               <section className="cat-bycat" aria-label="カテゴリ別の集計">
-                <h2>カテゴリ別の集計{st !== 'all' || hand ? '（絞り込み中）' : '（全体）'}</h2>
+                <h2>カテゴリ別の集計{st !== 'all' || hand || own ? '（絞り込み中）' : '（全体）'}</h2>
                 <div className="cat-table-wrap">
                   <table className="cat-table">
                     <thead>

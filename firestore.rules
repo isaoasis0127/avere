@@ -59,11 +59,12 @@ service cloud.firestore {
     match /coinPrices/{coinId} {
       allow read: if isAdmin() || isPriceViewer();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['price', 'soldPrice', 'inHand', 'memo', 'costUsd', 'costJpy', 'shipUsd', 'shipJpy', 'dutyUsd', 'dutyJpy', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['price', 'soldPrice', 'inHand', 'memo', 'owner', 'costUsd', 'costJpy', 'shipUsd', 'shipJpy', 'dutyUsd', 'dutyJpy', 'updatedAt'])
         && (!('price' in request.resource.data) || (request.resource.data.price is number && request.resource.data.price >= 0))
         && (!('soldPrice' in request.resource.data) || (request.resource.data.soldPrice is number && request.resource.data.soldPrice >= 0))
         && (!('inHand' in request.resource.data) || request.resource.data.inHand is bool)
         && (!('memo' in request.resource.data) || (request.resource.data.memo is string && request.resource.data.memo.size() <= 2000))
+        && (!('owner' in request.resource.data) || (request.resource.data.owner is string && request.resource.data.owner.size() <= 100))
         && validCost(request.resource.data);
       allow delete: if isAdmin();
     }

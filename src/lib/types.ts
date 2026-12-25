@@ -76,7 +76,11 @@ export type PriceInfo = {
   memos: Record<string, string>;
   /** 原価（管理画面で入力し、価格表示版に表示） */
   costs: Record<string, CoinCost>;
+  /** 所有者（自由入力。例: PAC / Avere） */
+  owners: Record<string, string>;
 };
+
+export const OWNER_MAX = 100;
 
 /** 原価。USD・JPY とも手入力。合計は JPY の3項目の和 */
 export type CoinCost = {
@@ -105,7 +109,7 @@ export function hasCost(c?: CoinCost): boolean {
 
 export const MEMO_MAX = 2000;
 
-export const EMPTY_PRICE_INFO: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {}, costs: {} };
+export const EMPTY_PRICE_INFO: PriceInfo = { prices: {}, soldPrices: {}, inHand: {}, memos: {}, costs: {}, owners: {} };
 
 /** 管理者専用メモ（公開ページからは読めない別コレクションに保存） */
 export type CoinPrivate = {

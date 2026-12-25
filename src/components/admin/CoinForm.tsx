@@ -17,7 +17,7 @@ import {
   removeImage,
   saveReviewNotes,
   updateCoin,
-  uploadCoinImage, setCoinPrice, setCost, setMemo } from '@/lib/admin';
+  uploadCoinImage, setCoinPrice, setCost, setMemo, setOwner } from '@/lib/admin';
 import {
   CATEGORIES,
   COST_KEYS,
@@ -35,7 +35,7 @@ import {
 
 const MATERIALS = ['', '金', '銀', '銅', '白金', 'その他'];
 
-type Props = { coin?: Coin; initialReviewNotes?: string; initialPrice?: number; initialMemo?: string; initialCost?: CoinCost };
+type Props = { coin?: Coin; initialReviewNotes?: string; initialPrice?: number; initialMemo?: string; initialCost?: CoinCost; initialOwner?: string };
 
 const COST_FIELDS: { key: keyof CoinCost; label: string; unit: 'USD' | 'JPY' }[] = [
   { key: 'costUsd', label: '仕入原価', unit: 'USD' },
@@ -52,7 +52,8 @@ const costNum = (s: string) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
-export default function CoinForm({ coin, initialReviewNotes = '', initialPrice = 0, initialMemo = '', initialCost = EMPTY_COST }: Props) {
+export default function CoinForm({ coin, initialReviewNotes = '', initialPrice = 0, initialMemo = '', initialCost = EMPTY_COST, initialOwner = '' }: Props) {
+  const [owner, setOwnerText] = useState(initialOwner);
   const [cost, setCostText] = useState<Record<keyof CoinCost, string>>({
     costUsd: costStr(initialCost.costUsd),
     costJpy: costStr(initialCost.costJpy),
@@ -351,6 +352,7 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
       await saveReviewNotes(id, reviewNotes.trim());
       await setCoinPrice(id, f.price.trim() ? price : 0);
       if (memo.trim() !== initialMemo.trim()) await setMemo(id, memo);
+      if (owner.trim() !== initialOwner.trim()) await setOwner(id, owner);
       if (COST_KEYS.some((k) => costValue[k] !== initialCost[k])) await setCost(id, costValue);
       await Promise.all(removedPaths.map(removeImage));
       freshPaths.current.clear();
@@ -530,6 +532,22 @@ export default function CoinForm({ coin, initialReviewNotes = '', initialPrice =
             <div className="field" style={{ maxWidth: 320 }}>
               <label htmlFor="c-price">価格（円）— 価格表示版（/price）にだけ表示されます。空欄は「価格未定」</label>
               <input id="c-price" className="input" inputMode="numeric" style={{ textAlign: 'right' }} value={f.price} onChange={set('price')} placeholder="1000000" />
+            </div>
+            <div className="field" style={{ maxWidth: 320 }}>
+              <label htmlFor="c-owner">所有者 — 価格表示版（/price）にだけ表示されます</label>
+              <input
+                id="c-owner"
+                className="input"
+                list="c-owner-options"
+                maxLength={100}
+                value={owner}
+                onChange={(e) => (setOwnerText(e.target.value), touch())}
+                placeholder="PAC / Avere"
+              />
+              <datalist id="c-owner-options">
+                <option value="PAC" />
+                <option value="Avere" />
+              </datalist>
             </div>
             <div className="field">
               <label htmlFor="c-memo">メモ — 価格表示版（/price）にだけ表示されます</label>

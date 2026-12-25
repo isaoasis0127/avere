@@ -80,8 +80,9 @@ export default async function CoinDetailView({ id, base = '', info }: Props) {
             )}
             {info && (
               <div className={coin.sold ? 'cat-price is-sold' : 'cat-price'}>
-                {(coin.sold || info.inHand[coin.id]) && (
+                {(coin.sold || info.inHand[coin.id] || info.owners[coin.id]) && (
                   <div className="cat-flags">
+                    {info.owners[coin.id] && <span className="cat-flag cat-flag-owner">所有者：{info.owners[coin.id]}</span>}
                     {coin.sold && <span className="cat-flag cat-flag-sold">売却済み</span>}
                     {info.inHand[coin.id] && <span className="cat-flag cat-flag-hand">手元にあります</span>}
                   </div>

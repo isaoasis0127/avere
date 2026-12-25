@@ -682,3 +682,4 @@ textarea.input { resize: vertical; min-height: 140px; }
 .cat-cost th[scope="row"] { text-align: left; color: #6b655c; }
 .cat-cost thead th { font-size: 11px; color: #8a8378; }
 .cat-cost tfoot th, .cat-cost tfoot td { border-top: 1px solid #d9d1c3; font-weight: 600; color: var(--c-ink); }
+.cat-flag-owner { background: #eef0f5; color: #3d4a66; }
